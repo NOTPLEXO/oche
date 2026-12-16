@@ -798,7 +798,11 @@ function calText(){
 
 /* détection automatique : anneaux rouges/verts -> ellipse -> orientation par l'alternance des couleurs -> affinage */
 let CST=.32; // seuil de saturation retenu à la détection (s'adapte à la lumière)
-function hsvClass(r,g,b,sT){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<28||d<22||d/mx<sT)return 0;
+let WBK=[1,1,1]; // balance des blancs automatique (lumière LED colorée)
+function calcWB(img){const W=img.width,H=img.height,d=img.data,R=[],G=[],B=[];
+  for(let y=H>>2;y<3*H>>2;y+=4)for(let x=W>>2;x<3*W>>2;x+=4){const i=(y*W+x)*4;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2])}
+  const md=a=>{a.sort((p,q)=>p-q);return Math.max(8,a[a.length>>1])},m=[md(R),md(G),md(B)],avg=(m[0]+m[1]+m[2])/3;return m.map(v=>Math.min(4,Math.max(.25,avg/v)))}
+function hsvClass(r,g,b,sT){r*=WBK[0];g*=WBK[1];b*=WBK[2];const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<28||d<22||d/mx<sT)return 0;
   let h=mx==r?((g-b)/d+6)%6:mx==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<=17||h>=328)return 1;if(h>=68&&h<=178)return 2;return 0}
 const hueClass=(r,g,b)=>hsvClass(r,g,b,CST*.8);
 function ellipseFrom(q){const[a,b,c,d,e]=q,det=4*a*c-b*b;if(!(det>0))return null;
@@ -903,8 +907,11 @@ async function autoDetect(opt){
   const q=$('#calQ');q.className='calq';q.textContent='';await new Promise(r=>setTimeout(r,60));
   const fail=m=>{calBusy=false;const o=JSON.parse(calHist.pop());applyCal(o);calMode='tapc';calText();q.className='calq bad';q.textContent=m;window.__ocheLast=m};
   try{
-    const img=Cam.grabRGB();let det=null;
-    for(const sT of[.42,.32,.24,.17]){const r=detectBoard(img,sT,opt&&opt.center);if(r&&!r.fail){const sc=r.ratio*10-r.res;if(!det||sc>det.sc){det=r;det.sc=sc;CST=sT}if(r.ratio>=2&&r.res<3)break}else if(r&&!diag)diag=r}
+    const img=Cam.grabRGB();let det=null;const wbs=[calcWB(img),[1,1,1]];
+    for(const wb of wbs){WBK=wb;
+    for(const sT of[.42,.32,.24,.17]){const r=detectBoard(img,sT,opt&&opt.center);if(r&&!r.fail){const sc=r.ratio*10-r.res;if(!det||sc>det.sc){det=r;det.sc=sc;det.wb=wb;CST=sT}if(r.ratio>=2&&r.res<3)break}else if(r&&!diag)diag=r}
+      if(det&&det.ratio>=2&&det.res<3)break}
+    if(det)WBK=det.wb;
     if(!det)return fail('Cible pas trouvée seule. Touche le centre de la cible (le bull) sur l\'image : je relance à partir de là.');
     CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);diag=det;
     for(let it=0;it<45;it++){const pr=semanticPairs(img);if(pr.length<24)break;
@@ -921,7 +928,7 @@ async function autoDetect(opt){
 }
 function diagPhoto(){ // image à envoyer pour le support : ce que la caméra voit + ce que l'appli reconnaît en rouge/vert
   if(!Cam.on)return;const img=Cam.grabRGB(),c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.putImageData(img,0,0);
-  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const k=hsvClass(p[i],p[i+1],p[i+2],CST);if(k==1){p[i]=255;p[i+1]=0;p[i+2]=255}else if(k==2){p[i]=0;p[i+1]=255;p[i+2]=255}}
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const k=hsvClass(p[i],p[i+1],p[i+2],CST);if(k==0){const q=[p[i]*WBK[0],p[i+1]*WBK[1],p[i+2]*WBK[2]];p[i]=Math.min(255,q[0]);p[i+1]=Math.min(255,q[1]);p[i+2]=Math.min(255,q[2])}else if(k==1){p[i]=255;p[i+1]=0;p[i+2]=255}else if(k==2){p[i]=0;p[i+1]=255;p[i+2]=255}}
   const c2=document.createElement('canvas');c2.width=img.width;c2.height=img.height*2;const x2=c2.getContext('2d');x2.putImageData(img,0,0);x2.putImageData(d,0,img.height);
   if(CAL.H){x2.strokeStyle='#ffd400';x2.lineWidth=2;for(const r of[15.9,107,170]){x2.beginPath();for(let a=0;a<=360;a+=4){const[u,v]=board2img(r*Math.sin(a*D),-r*Math.cos(a*D));a?x2.lineTo(u*img.width,v*img.height):x2.moveTo(u*img.width,v*img.height)}x2.stroke()}}
   $('#ovc').innerHTML=`<p class="win" style="font-size:34px">Photo pour le support</p><p class="note">Appuie longuement sur l'image → Enregistrer, puis envoie-la moi dans Claude. En bas : magenta = rouge reconnu, cyan = vert reconnu.</p><img src="${c2.toDataURL('image/jpeg',.85)}" style="width:100%;border-radius:14px" alt="Capture de diagnostic"><div class="row"><button data-act="close">Fermer</button></div>`;
