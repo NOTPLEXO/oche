@@ -138,7 +138,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
     <div class="go2"><button id="calOk" class="pri">Valider</button><button id="calAuto">Relancer</button></div>
     <div class="fix"><span>Numéros décalés ?</span><button id="calRotL" aria-label="Tourner les numéros d'un secteur vers la gauche">↺</button><button id="calRotR" aria-label="Tourner les numéros d'un secteur vers la droite">↻</button><button id="calUndo">Annuler</button></div>
     <details class="tips"><summary>Plus d'options</summary>
-      <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calBack">Retour au menu</button></div>
+      <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calDiag">Photo pour le support</button><button id="calBack">Retour au menu</button></div>
       <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
       <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
       <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition (si le téléphone le permet)</label>
@@ -787,6 +787,7 @@ function calText(){
   if(Cam.test)return;
   const t=!Cam.on?'Autorise la caméra pour commencer.'
     :calBusy?'Recherche de la cible…'
+    :calMode=='tapc'?'Touche le centre de la cible (le bull) sur l\'image.'
     :calMode=='manual'?(CAL.pts.length<4?`Point ${CAL.pts.length+1} / 4 : pose le doigt puis glisse sur ${CALTXT[CAL.pts.length]} (loupe). « Annuler » retire le dernier point.`:'Les cercles blancs doivent coller aux fils. Glisse un point jaune si besoin, puis Valider.')
     :!CAL.H?'Cadre toute la cible, vide et éclairée : la détection est automatique.'
     :'Cible détectée. Si les numéros jaunes sont sur les bons secteurs, touche Valider.';
@@ -796,8 +797,10 @@ function calText(){
 }
 
 /* détection automatique : anneaux rouges/verts -> ellipse -> orientation par l'alternance des couleurs -> affinage */
-function hueClass(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx<40||(mx-mn)<45||(mx-mn)/mx<.42)return 0;
-  if(r==mx&&r-g>45&&r-b>30)return 1;if(g==mx&&g-r>25)return 2;return 0}
+let CST=.32; // seuil de saturation retenu à la détection (s'adapte à la lumière)
+function hsvClass(r,g,b,sT){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<28||d<22||d/mx<sT)return 0;
+  let h=mx==r?((g-b)/d+6)%6:mx==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<=17||h>=328)return 1;if(h>=68&&h<=178)return 2;return 0}
+const hueClass=(r,g,b)=>hsvClass(r,g,b,CST*.8);
 function ellipseFrom(q){const[a,b,c,d,e]=q,det=4*a*c-b*b;if(!(det>0))return null;
   const x0=(b*e-2*c*d)/det,y0=(b*d-2*a*e)/det,f=(d*x0+e*y0)/2-1,tr=a+c,df=Math.sqrt((a-c)**2+b*b),l1=(tr+df)/2,l2=(tr-df)/2;
   if(!(l1>0&&l2>0&&f<0))return null;const th=.5*Math.atan2(b,a-c),r1=Math.sqrt(-f/l1),r2=Math.sqrt(-f/l2),co=Math.cos(th),si=Math.sin(th);
@@ -826,41 +829,110 @@ function semanticPairs(img){ // bords des anneaux colorés, sans ambiguïté mê
     for(const[r,s]of[[99,tre[0]],[107,tre[1]],[162,dbl[0]],[170,dbl[1]]]){const q=board2img(s*sn,s*cs);pairs.push({b:[r*sn,r*cs],p:[q[0]*CAL.vw,q[1]*CAL.vh]})}}
   return pairs;
 }
-async function autoDetect(){
-  if(!Cam.on||calBusy)return;pushCal();calBusy=true;calMode='auto';Cam.test=false;calText();
+function detectBoard(img,sT,c0){ // repère seul la cible : anneaux colorés -> transitions rouge/vert des doubles et triples (ordre conservé en perspective) -> homographie
+  const W=img.width,Hh=img.height,d=img.data,st=Math.max(1,Math.ceil(Math.max(W,Hh)/1280)),w=(W/st)|0,h=(Hh/st)|0,col=new Uint8Array(w*h);let n=0,sx0=0,sy0=0;const xs=[],ys=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((y*st)*W+x*st)*4,c=hsvClass(d[i],d[i+1],d[i+2],sT);if(c){col[y*w+x]=c;xs.push(x);ys.push(y)}}
+  if(xs.length<120)return null;
+  const med=a=>a.slice().sort((p,q)=>p-q)[a.length>>1];
+  let cx=c0?c0[0]*w:med(xs),cy=c0?c0[1]*h:med(ys),best=null;const NR=720;
+  for(let pass=0;pass<4;pass++){
+    const rays=[];
+    for(let j=0;j<NR;j++){const a=j*360/NR*D,dx=Math.cos(a),dy=Math.sin(a),runs=[];let cur=null,gap=0;
+      for(let t=1;;t+=.7){const x=Math.round(cx+dx*t),y=Math.round(cy+dy*t);if(x<0||y<0||x>=w||y>=h)break;const c=col[y*w+x];
+        if(c){if(!cur)cur={t0:t,t1:t};cur.t1=t;gap=0}else if(cur&&++gap>2){runs.push(cur);cur=null}}
+      if(cur)runs.push(cur);
+      for(const r of runs){const tm=(r.t0+r.t1)/2,x=Math.round(cx+dx*tm),y=Math.round(cy+dy*tm);r.c=col[y*w+x]||col[Math.round(cy+dy*(tm+.7))*w+Math.round(cx+dx*(tm+.7))];r.tm=tm;r.th=r.t1-r.t0+1}
+      rays.push({dx,dy,runs:runs.filter(r=>r.th>=1.4)})}
+    // anneaux : suivi de chaque anneau coloré de rayon en rayon (robuste aux taches et contours colorés)
+    let sj=0;for(let j=0;j<NR;j++)if(rays[j].runs.length>rays[sj].runs.length)sj=j;
+    const rings=[],seen=[];
+    for(const seed of rays[sj].runs){if(seed.tm<4)continue;
+      const seq=new Array(NR).fill(null);let prev=seed.tm,ok=0,miss=0;
+      for(let q=0;q<NR;q++){const j=(sj+q)%NR;let bb=null,bd=1e9;for(const r of rays[j].runs){const dd=Math.abs(r.tm-prev);if(dd<bd){bd=dd;bb=r}}
+        if(bb&&bd<Math.max(2.5,.07*prev)*(1+Math.min(miss,6)*.5)){seq[j]=bb;prev=bb.tm;ok++;miss=0}else miss++}
+      if(ok<NR*.6||Math.abs(prev-seed.tm)>Math.max(3,.1*seed.tm))continue;
+      const mt=med(seq.filter(Boolean).map(r=>r.tm));if(seen.some(m=>Math.abs(m-mt)<Math.max(2,.05*mt)))continue;seen.push(mt);
+      const cs=seq.map(r=>r?r.c:0);
+      const segs=[];for(let j=0;j<NR;j++){const c=cs[j];if(!c)continue;if(segs.length&&segs[segs.length-1].c==c&&j-segs[segs.length-1].j1<=12)segs[segs.length-1].j1=j;else segs.push({c,j0:j,j1:j})}
+      if(segs.length>1&&segs[0].c==segs[segs.length-1].c&&segs[0].j0+NR-segs[segs.length-1].j1<=12){segs[0].j0=segs[segs.length-1].j0-NR;segs.pop()}
+      const S=segs.filter(s=>s.j1-s.j0>=3);
+      const M=[];for(const s of S){if(M.length&&M[M.length-1].c==s.c)M[M.length-1].j1=s.j1;else M.push({...s})}
+      if(M.length>1&&M[0].c==M[M.length-1].c){M[0].j0=M[M.length-1].j0-NR;M.pop()}
+      if(M.length!=20)continue;
+      const thr=med(seq.filter(Boolean).map(r=>r.th/r.tm));
+      rings.push({M,seq,mt,thr})}
+    if(!rings.length)break;
+    // l'anneau des doubles est le plus extérieur parmi ceux qui alternent ; les triples ensuite
+    rings.sort((a,b)=>b.mt-a.mt);
+    const use=[];const R0=rings[0];
+    if(rings.length>1&&rings[1].mt/R0.mt>.5&&rings[1].mt/R0.mt<.75){use.push([R0,166]);use.push([rings[1],103])}
+    else use.push([R0,R0.thr<.063?166:103]);
+    // points de transition (frontières de secteurs) dans l'ordre horaire de l'image
+    const T=[];
+    for(const[R,rad]of use){const L=[];for(let i=0;i<R.M.length;i++){const a=R.M[i],b=R.M[(i+1)%R.M.length];let jb=(a.j1+(b.j0<a.j1?b.j0+NR:b.j0))/2;
+        const pts=[];for(let dj=-2;dj<=2;dj++){const jj=((Math.round(jb+dj)%NR)+NR)%NR,r=R.seq[jj];if(r)pts.push([cx+rays[jj].dx*r.tm,cy+rays[jj].dy*r.tm])}
+        if(pts.length<2){L.length=0;break}
+        L.push({p:[pts.reduce((s,q)=>s+q[0],0)/pts.length,pts.reduce((s,q)=>s+q[1],0)/pts.length],rg:a.c==1&&b.c==2})}
+      if(L.length==20)T.push({L,rad})}
+    if(!T.length)break;
+    const sxk=CAL.vw/w,syk=CAL.vh/h;let bestH=null,bu=1e9,bres=0;
+    for(let o=0;o<10;o++){const B=[],P=[];
+      for(const{L,rad}of T){const s=L.findIndex(t=>t.rg);if(s<0)continue;
+        for(let i=0;i<20;i++){const t=L[(s+i)%20],ang=(9+18*(i+2*o))*D;B.push([rad*Math.sin(ang),-rad*Math.cos(ang)]);P.push([t.p[0]*sxk,t.p[1]*syk])}}
+      if(B.length<20)continue;let H;try{H=fitH(B,P)}catch(e){continue}
+      const o0=hap(H,0,0),t=hap(H,0,-170),up=(t[1]-o0[1])/Math.hypot(t[0]-o0[0],t[1]-o0[1]);
+      let res=0;for(let i=0;i<B.length;i++){const q=hap(H,B[i][0],B[i][1]);res+=Math.hypot(q[0]-P[i][0],q[1]-P[i][1])}res/=B.length;
+      if(up<bu){bu=up;bestH=H;bres=res}}
+    if(!bestH)break;
+    best={H:bestH,res:bres,n:T.length*20,ratio:T.length};
+    const o=hap(bestH,0,0),ncx=o[0]/sxk,ncy=o[1]/syk;if(Math.hypot(ncx-cx,ncy-cy)<.7)break;cx=ncx;cy=ncy;
+  }
+  if(!best)return{fail:true,col,w,h,cx,cy};
+  return{...best,col,w,h,cx,cy};
+}
+function checkCal(img){ // vérifie le résultat : doubles et triples alternent rouge/vert, zone simple non colorée
+  let ok=0,tot=0,plain=0,pt=0;
+  for(let a=0;a<360;a+=3){const ar=a*D,i=Math.floor(((a+9)%360)/18),exp=i%2==0?1:2;
+    for(const r of[103,166]){const q=board2img(r*Math.sin(ar),-r*Math.cos(ar)),c=sampleRGB(img,q[0]*img.width,q[1]*img.height);if(!c)continue;tot++;if(hueClass(c[0],c[1],c[2])==exp)ok++}
+    const q=board2img(135*Math.sin(ar),-135*Math.cos(ar)),c=sampleRGB(img,q[0]*img.width,q[1]*img.height);if(c){pt++;if(!hueClass(c[0],c[1],c[2]))plain++}}
+  return{ring:tot?ok/tot:0,plain:pt?plain/pt:0};
+}
+let diag=null;
+async function autoDetect(opt){
+  if(!Cam.on||calBusy)return;pushCal();calBusy=true;calMode='auto';Cam.test=false;diag=null;calText();
   const q=$('#calQ');q.className='calq';q.textContent='';await new Promise(r=>setTimeout(r,60));
-  const fail=m=>{calBusy=false;const o=JSON.parse(calHist.pop());applyCal(o);q.className='calq bad';q.textContent=m};
+  const fail=m=>{calBusy=false;const o=JSON.parse(calHist.pop());applyCal(o);calMode='tapc';calText();q.className='calq bad';q.textContent=m;window.__ocheLast=m};
   try{
-    const img=Cam.grabRGB(),W=img.width,Hh=img.height,d=img.data,st=Math.max(1,Math.round(W/480)),w=(W/st)|0,h=(Hh/st)|0,col=new Uint8Array(w*h),xs=[],ys=[];
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((y*st)*W+x*st)*4,c=hueClass(d[i],d[i+1],d[i+2]);if(c){col[y*w+x]=1;xs.push(x);ys.push(y)}}
-    if(xs.length<150)return fail('Cible introuvable : il faut voir les anneaux rouges et verts. Rapproche/éclaire la cible, ou « Placer à la main ».');
-    const med=a=>a.sort((p,q)=>p-q)[a.length>>1],cx=med(xs),cy=med(ys),P=[];
-    for(let a=0;a<360;a+=1.5){const dx=Math.cos(a*D),dy=Math.sin(a*D);let last=null,run=0;
-      for(let t=2;;t++){const x=Math.round(cx+dx*t),y=Math.round(cy+dy*t);if(x<0||y<0||x>=w||y>=h)break;if(col[y*w+x]){if(++run>=2)last=[x+.5,y+.5]}else run=0}
-      if(last)P.push(last)}
-    const el=P.length>=30&&fitEllipse(P);
-    if(!el)return fail('Je ne trouve pas le contour de la cible. Cadre-la entièrement, ou « Placer à la main ».');
-    const kx=st*CAL.vw/W,ky=st*CAL.vh/Hh,C=[el.c[0]*kx,el.c[1]*ky],E=[el.E[0]*kx,el.E[1]*kx,el.E[2]*ky,el.E[3]*ky];
-    const model=psi=>{const c=Math.cos(psi*D),s=Math.sin(psi*D),A=[(E[0]*c+E[1]*s)/170,(-E[0]*s+E[1]*c)/170,(E[2]*c+E[3]*s)/170,(-E[2]*s+E[3]*c)/170];return[A[0],A[1],C[0],A[2],A[3],C[1],0,0,1]};
-    const score=psi=>{const M=model(psi);let sum=0;for(let a=0;a<360;a+=2){const ar=a*D,p=hap(M,166*Math.sin(ar),-166*Math.cos(ar)),c=sampleRGB(img,p[0]/CAL.vw*W,p[1]/CAL.vh*Hh);
-      if(!c)continue;const k=hueClass(c[0],c[1],c[2]);if(k){const i=Math.floor(((a+9)%360)/18);sum+=(i%2?-1:1)*(k==1?1:-1)}}return sum};
-    let bp=0,bs=-1e9;for(let p=0;p<36;p+=1){const v=score(p);if(v>bs){bs=v;bp=p}}
-    for(const stp of[.5,.25])for(const p of[bp-stp,bp+stp]){const v=score(p);if(v>bs){bs=v;bp=p}}
-    if(bs<20)return fail('Je vois une forme ronde mais pas l\'alternance rouge/vert des doubles. Plus de lumière, ou « Placer à la main ».');
-    let best=null,by=1e9;for(let k=0;k<10;k++){const psi=bp+36*k,M=model(psi),t=hap(M,0,-170);if(t[1]<by){by=t[1];best=M}}
-    CAL.k=0;CAL.H=best;CAL.Hi=hinv(best);const DB=window.__ochedbg;if(DB)DB.cal=[['ellipse',board2img(0,0),bp,bs,el.inl]];
+    const img=Cam.grabRGB();let det=null;
+    for(const sT of[.42,.32,.24,.17]){const r=detectBoard(img,sT,opt&&opt.center);if(r&&!r.fail){const sc=r.ratio*10-r.res;if(!det||sc>det.sc){det=r;det.sc=sc;CST=sT}if(r.ratio>=2&&r.res<3)break}else if(r&&!diag)diag=r}
+    if(!det)return fail('Cible pas trouvée seule. Touche le centre de la cible (le bull) sur l\'image : je relance à partir de là.');
+    CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);diag=det;
     for(let it=0;it<45;it++){const pr=semanticPairs(img);if(pr.length<24)break;
       let H=fitH(pr.map(p=>p.b),pr.map(p=>p.p));const res=pr.map(p=>{const r=hap(H,p.b[0],p.b[1]);return Math.hypot(r[0]-p.p[0],r[1]-p.p[1])}),m=[...res].sort((a,b)=>a-b)[res.length>>1];
-      const keep=pr.filter((p,i)=>res[i]<=Math.max(2,3*m));if(keep.length>=24)H=fitH(keep.map(p=>p.b),keep.map(p=>p.p));const o0=board2img(0,0);CAL.H=H;CAL.Hi=hinv(H);const o1=board2img(0,0);if(DB)DB.cal.push(['sem'+it,o1,pr.length]);if(Math.hypot((o1[0]-o0[0])*CAL.vw,(o1[1]-o0[1])*CAL.vh)<.1)break}
+      const keep=pr.filter((p,i)=>res[i]<=Math.max(2,3*m));if(keep.length>=24)H=fitH(keep.map(p=>p.b),keep.map(p=>p.p));
+      const o0=board2img(0,0);CAL.H=H;CAL.Hi=hinv(H);const o1=board2img(0,0);if(Math.hypot((o1[0]-o0[0])*CAL.vw,(o1[1]-o0[1])*CAL.vh)<.1)break}
     CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();
-    calBusy=false;await refineCal();calText();
-  }catch(e){fail('La détection a échoué ('+e.message+'). Réessaie ou « Placer à la main ».')}
+    calBusy=false;await refineCal();
+    const chk=checkCal(img);window.__ocheChk=[chk,diag&&diag.ratio,CST];
+    if(chk.ring<.6||chk.plain<.6){if(opt&&opt.center)return fail('Je n\'arrive pas à caler la cible ici. Plus de lumière sur la cible, cible entière dans l\'image, puis Relancer (ou « Placer 4 points à la main »).');
+      return fail('Le calage ne colle pas. Touche le centre de la cible (le bull) sur l\'image : je relance à partir de là.')}
+    calMode='auto';calText();
+  }catch(e){fail('La détection a échoué ('+e.message+'). Touche le centre de la cible pour réessayer.')}
+}
+function diagPhoto(){ // image à envoyer pour le support : ce que la caméra voit + ce que l'appli reconnaît en rouge/vert
+  if(!Cam.on)return;const img=Cam.grabRGB(),c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.putImageData(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){const k=hsvClass(p[i],p[i+1],p[i+2],CST);if(k==1){p[i]=255;p[i+1]=0;p[i+2]=255}else if(k==2){p[i]=0;p[i+1]=255;p[i+2]=255}}
+  const c2=document.createElement('canvas');c2.width=img.width;c2.height=img.height*2;const x2=c2.getContext('2d');x2.putImageData(img,0,0);x2.putImageData(d,0,img.height);
+  if(CAL.H){x2.strokeStyle='#ffd400';x2.lineWidth=2;for(const r of[15.9,107,170]){x2.beginPath();for(let a=0;a<=360;a+=4){const[u,v]=board2img(r*Math.sin(a*D),-r*Math.cos(a*D));a?x2.lineTo(u*img.width,v*img.height):x2.moveTo(u*img.width,v*img.height)}x2.stroke()}}
+  $('#ovc').innerHTML=`<p class="win" style="font-size:34px">Photo pour le support</p><p class="note">Appuie longuement sur l'image → Enregistrer, puis envoie-la moi dans Claude. En bas : magenta = rouge reconnu, cyan = vert reconnu.</p><img src="${c2.toDataURL('image/jpeg',.85)}" style="width:100%;border-radius:14px" alt="Capture de diagnostic"><div class="row"><button data-act="close">Fermer</button></div>`;
+  $('#ov').hidden=false;
 }
 function rotateCal(dir){if(!CAL.H||calBusy)return;pushCal();const a=dir*18*D,c=Math.cos(a),s=Math.sin(a);
   CAL.H=mul3(CAL.H,[c,-s,0,s,c,0,0,0,1]);CAL.Hi=hinv(CAL.H);CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();saveCal();drawOv();refineCal().then(calText)}
 
 function evPos(e){const r=$('#ovl').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
 $('#ovl').addEventListener('pointerdown',e=>{
+  if(view=='cal'&&Cam.on&&calMode=='tapc'&&!calBusy){const[px,py]=evPos(e);Cam.marks=[[px,py]];drawOv();autoDetect({center:[px,py]}).then(()=>{Cam.marks=[];drawOv()});return}
   if(view!='cal'||!Cam.on||calMode!='manual'||calBusy)return;const[px,py,r]=evPos(e);
   drag=CAL.pts.findIndex(p=>Math.hypot((p[0]-px)*r.width,(p[1]-py)*r.height)<30);
   pushCal();
@@ -881,10 +953,11 @@ let calBack='home';
 async function openCal(back){
   calBack=back||'home';show('cal');$('#calSlot').appendChild($('#camBox'));$('#camBox').classList.add('calib');calHist=[];
   calText();const ok=await ensureCam();calText();drawOv();
-  if(ok&&!CAL.H)setTimeout(autoDetect,900);
+  if(ok&&!CAL.H)setTimeout(()=>autoDetect(),900);
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
-$('#calAuto').addEventListener('click',autoDetect);
+$('#calAuto').addEventListener('click',()=>autoDetect());
+$('#calDiag').addEventListener('click',diagPhoto);
 $('#calRotL').addEventListener('click',()=>rotateCal(-1));
 $('#calRotR').addEventListener('click',()=>rotateCal(1));
 $('#calUndo').addEventListener('click',calUndo);
@@ -959,13 +1032,13 @@ $('#menu').addEventListener('click',()=>{if(view=='cal'){leaveCal();goHome();ret
 function toggleVoice(){voice=!voice;$('#voice').setAttribute('aria-pressed',voice);$('#vwave').style.opacity=voice?1:.15;store(KEY+'.v',voice);if(voice)say('Voix activée')}
 $('#voice').addEventListener('click',toggleVoice);
 $('#ov').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
-  if(k=='undo')undo();else if(k=='next')nextLeg();else if(k=='rematch'){C=JSON.parse(JSON.stringify(S.cfg));newGame(C);Cam.rebase();Cam.marks=[];hideOv();save();render()}else if(k=='home'){hideOv();goHome()}});
+  if(k=='undo')undo();else if(k=='next')nextLeg();else if(k=='rematch'){C=JSON.parse(JSON.stringify(S.cfg));newGame(C);Cam.rebase();Cam.marks=[];hideOv();save();render()}else if(k=='home'){hideOv();goHome()}else if(k=='close')hideOv()});
 document.addEventListener('keydown',e=>{if(view!='play'||e.target.tagName=='INPUT')return;if(e.key=='Backspace'||(e.key=='z'&&(e.ctrlKey||e.metaKey))){e.preventDefault();undo()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&Cam.on)Cam.awake()});
 new ResizeObserver(drawOv).observe($('#camBox'));
 
 /* ---------- démarrage ---------- */
-window.__oche={Cam,CAL,img2board,board2img,autoDetect};
+window.__oche={Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
 drawBoard();
 const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
 const sc=load(KEY+'.c');if(sc)C={...C,...sc};
