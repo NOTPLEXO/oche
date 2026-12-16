@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oche">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Oche — fléchettes</title>
+<meta name="claude:search" content="Application de fléchettes façon Autodarts ou OpenDarts : un lobby pour choisir X01, Cricket ou Tour du monde, régler entrée, sortie et manches, puis compter les points. La caméra du téléphone posé sur un trépied détecte où la fléchette s'est plantée et compte automatiquement, après une calibration en quatre points. Saisie manuelle possible sur une cible interactive ou un pavé.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1eee7,#0c130f);--ink:light-dark(#141815,#f0ece2);--card:light-dark(#fff,#16201a);--line:light-dark(#d6d1c4,#2b3b31);--mute:light-dark(#5b625c,#9aa69d);--red:#d7262c;--grn:#1d9a52;--felt:#0f5530}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--grn);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.pri{background:var(--grn);border-color:var(--grn);color:#fff;font-weight:600}
+.in{max-width:1240px;margin:auto;padding-inline:16px}
+.scroll{overflow-x:auto}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 0 auto}
+.seg button.sel,.mods button.sel,.tabs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.note{font-size:14px;color:var(--mute);margin:8px 0}
+h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--felt);color:#fff}
+header .in{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:10px}
+header h1{margin:0 auto 0 0;font:700 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px}
+header h1 small{font:500 13px Inter,sans-serif;opacity:.75;margin-inline-start:8px;letter-spacing:0}
+header button{background:transparent;border-color:rgb(255 255 255/.35);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgb(0 0 0/.35);color:#fff;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#888}
+.pill.ready::before{background:#3ddc84}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:#ff7a1a}.pill.dart::before{background:#fff}
+</style>
+<header><div class="in">
+  <h1>Oche<small>compteur de fléchettes</small></h1>
+  <span class="pill" id="hdrPill" hidden></span>
+  <button id="voice" aria-pressed="false">Voix : off</button>
+  <button id="menu" hidden>Menu</button>
+</div></header>
+
+<!-- ============ LOBBY ============ -->
+<style>
+.band{background:var(--felt);color:#fff;padding:6px 0 26px}
+.band h2{font-size:clamp(36px,6vw,52px);margin:8px 0 16px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tile{display:flex;align-items:center;gap:14px;text-align:start;padding:16px;min-height:110px;border-radius:18px;border:2px solid rgb(255 255 255/.18);background:rgb(0 0 0/.22);color:#fff}
+.tile.sel{background:#fff;color:#111;border-color:#fff}
+.tile.sel .ico{color:var(--red)}
+.tile .ico{flex:none;width:68px;height:68px;color:#fff}
+.tile b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif}
+.tile span{font-size:14px;opacity:.8}
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;padding-block:18px 32px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.box h3{font-size:26px;margin-bottom:10px}
+.opt{margin-bottom:12px}
+.opt>label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.pl{display:flex;gap:6px;margin-bottom:6px}
+.pl input{flex:1;font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.go{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.go button{min-height:58px;font-size:18px;padding-inline:26px}
+.camstate{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.camstate .pill{background:var(--ink);color:var(--bg)}
+</style>
+<section id="vHome">
+  <div class="band"><div class="in">
+    <h2>Choisis ton jeu</h2>
+    <div class="tiles" id="tiles"></div>
+  </div></div>
+  <div class="in home">
+    <div class="box"><h3 id="setTitle">Réglages</h3><div id="settings"></div></div>
+    <div class="box"><h3>Joueurs</h3><div id="plist"></div>
+      <div class="row"><button id="addp">Ajouter un joueur</button><button id="shuf">Mélanger l'ordre</button></div></div>
+    <div class="box"><h3>Comptage</h3>
+      <div class="seg" id="inmode"><button data-v="cam">Caméra automatique</button><button data-v="manual">Manuel</button></div>
+      <div class="camstate"><span class="pill" id="homePill">Caméra coupée</span><button id="toCal">Calibrer la caméra</button></div>
+      <p class="note" id="camInfo"></p>
+    </div>
+    <div class="go"><button id="resume" hidden>Reprendre la partie</button><button id="start" class="pri">Lancer la partie</button></div>
+  </div>
+</section>
+
+<!-- ============ CALIBRATION ============ -->
+<style>
+.cal{padding-block:16px 32px;display:grid;gap:12px;max-width:820px}
+.cal h2{font-size:38px}
+.step{font-size:17px;font-weight:600;margin:4px 0 0;min-height:52px}
+.cam{position:relative;width:100%;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:16/9}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam.calib canvas{pointer-events:auto;touch-action:none;cursor:crosshair}
+.cam .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-size:15px}
+.rng{display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}
+.rng input{flex:1;accent-color:var(--grn);min-height:44px}
+.tips{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.tips summary{font-weight:600;cursor:pointer;min-height:28px}
+.tips li{margin:4px 0}
+.calq{font-weight:600;font-size:15px;min-height:22px}
+.calq.good{color:var(--grn)}.calq.bad{color:var(--red)}
+.chk2{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
+.chk2 input{width:22px;height:22px;accent-color:var(--grn);flex:none}
+#calTest.sel{background:var(--ink);color:var(--bg)}
+</style>
+<section id="vCal" hidden>
+  <div class="in cal">
+    <div><h2>Calibrer la caméra</h2><p class="step" id="calStep"></p></div>
+    <div id="calSlot"></div>
+    <div class="calq" id="calQ"></div>
+    <div class="row">
+      <button id="calBack">Retour</button><button id="calReset">Recommencer</button><button id="calRefine">Affiner au fil près</button>
+      <button id="calTest" aria-pressed="false">Tester la détection</button><button id="calOk" class="pri">Valider</button>
+    </div>
+    <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
+    <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
+    <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition et la balance des blancs (si le téléphone le permet)</label>
+    <details class="tips" open><summary>Pour une précision maximale</summary><ul>
+      <li><b>En biais, près de la cible</b> : sur ton support clipsé à l'anneau LED ou un trépied à 40–80 cm, angle 30–60°. Les fléchettes doivent apparaître comme des traits.</li>
+      <li><b>Objectif principal (1×)</b>, pas l'ultra grand-angle. Règle le zoom (si proposé) pour que la cible remplisse l'image <b>avant</b> de calibrer.</li>
+      <li>Place les 4 points en t'aidant de la loupe, puis l'appli <b>affine toute seule</b> sur des centaines de repères des anneaux et corrige la déformation de l'objectif. Vise une précision affichée sous 1 mm.</li>
+      <li>Lumière forte et constante (ton anneau LED) : pas de soleil direct, pas d'ombres qui bougent. Le téléphone ne doit plus bouger.</li>
+      <li>Cible vide au démarrage. Une fléchette à moins d'1 mm d'un fil est marquée « à vérifier » en orange.</li>
+    </ul></details>
+  </div>
+</section>
+
+<!-- ============ PARTIE ============ -->
+<style>
+.game{padding-block:14px 28px;display:grid;gap:16px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) minmax(0,520px);align-items:start}}
+.turn{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;color:var(--mute)}
+.turn b{color:var(--ink);font:700 26px/1.05 "Barlow Condensed",sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;transition:background .2s}
+.card.on{background:var(--red);border-color:var(--red);color:#fff}
+.card .nm{display:flex;justify-content:space-between;gap:6px;font-weight:600}
+.card .nm span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legs{font-size:13px;opacity:.8;white-space:nowrap}
+.big{font:700 clamp(52px,10vw,84px)/1 "Barlow Condensed",sans-serif;margin:4px 0}
+.sub{font-size:13px;opacity:.8}
+.tag{display:inline-block;margin-top:6px;font-size:13px;padding:2px 8px;border-radius:99px;background:rgb(0 0 0/.18)}
+.cr{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:center}
+.cr th,.cr td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.cr thead th{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
+.cr tbody th{font:700 22px/1 "Barlow Condensed",sans-serif;width:3.2em}
+.cr th.on{background:var(--red);color:#fff}
+.cr td.on{background:rgb(215 38 44/.12)}
+.cr tr.shut{opacity:.35}
+.cr .pts td,.cr .pts th{font:700 26px/1 "Barlow Condensed",sans-serif;border-bottom:0}
+.cr svg{width:26px;height:26px;vertical-align:middle;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round}
+.visit{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.slot{width:58px;height:48px;border-radius:10px;border:1.5px dashed var(--line);display:grid;place-items:center;font:700 22px/1 "Barlow Condensed",sans-serif}
+.slot.f{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.slot.cam{box-shadow:inset 0 -4px 0 var(--grn)}
+.slot.unsure{box-shadow:inset 0 0 0 3px #ff9f1a}
+.tot{margin-inline-start:auto;text-align:end;font:700 44px/1 "Barlow Condensed",sans-serif}
+.tot small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.visit.bust .tot{color:var(--red)}
+.hint{min-height:28px;margin:8px 2px 0;font:700 20px/1.2 "Barlow Condensed",sans-serif;color:var(--grn)}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tabs button{flex:1}
+.bw{max-width:520px;margin:auto}
+#board{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none}
+#board .seg{stroke:rgb(190 190 190/.45);stroke-width:.8}
+#board .num{font:700 21px "Barlow Condensed",sans-serif;fill:#f2f2f2;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#board .hit{fill:#ffd400;stroke:#111;stroke-width:2.5;animation:pop .25s ease-out}
+@keyframes pop{from{r:14}}
+.pad{display:grid;gap:8px}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.keys button{font:700 22px "Barlow Condensed",sans-serif;padding:0;min-height:52px}
+.keys .wide{grid-column:span 2}.keys .miss{grid-column:span 3}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.ctl button{min-height:54px;font-weight:600}
+.ctl .end{background:var(--grn);border-color:var(--grn);color:#fff}
+</style>
+<section id="vPlay" hidden>
+<main class="in game">
+  <section>
+    <div class="turn"><span>Au tour de <b id="who"></b></span><span id="legno"></span></div>
+    <div id="scores"></div>
+  </section>
+  <section>
+    <div class="visit" id="visit"></div>
+    <div class="hint" id="hint"></div>
+    <div class="tabs" role="group" aria-label="Affichage">
+      <button data-tab="cam">Caméra</button><button data-tab="board">Cible</button><button data-tab="pad">Pavé</button>
+    </div>
+    <div id="camSlot"></div>
+    <div class="bw" id="bw"><svg id="board" viewBox="-200 -200 400 400" aria-label="Cible interactive"></svg></div>
+    <div class="pad" id="pad">
+      <div class="mods"><button data-mod="2">Double</button><button data-mod="3">Triple</button></div>
+      <div class="keys" id="keys"></div>
+    </div>
+    <div class="ctl"><button id="miss">Raté</button><button id="undo">Annuler</button><button id="end" class="end">Fin du tour</button></div>
+    <p class="note" id="playNote"></p>
+  </section>
+</main>
+</section>
+
+<div id="store" hidden>
+  <div class="cam" id="camBox"><video id="vid" playsinline muted autoplay></video><canvas id="ovl"></canvas><div class="msg" id="camMsg">Caméra coupée</div></div>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.6);display:grid;place-items:center;padding:16px;z-index:10}
+.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:20px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.win{font:700 40px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.st{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}
+.st th,.st td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
+.st th:first-child,.st td:first-child{text-align:start}
+</style>
+<div class="sheet" id="ov" hidden><div class="panel" id="ovc" role="dialog"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const D=Math.PI/180;
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R={bull:9,obull:20,tIn:92,tOut:114,dIn:148,dOut:170};          // cible affichée (anneaux élargis)
+const REAL=[[0,0],[6.35,9],[15.9,20],[99,92],[107,114],[162,148],[170,170]]; // mm réels -> affichage
+const CR=[20,19,18,17,16,15,25];
+const SEQ=[...Array.from({length:20},(_,i)=>i+1),25];
+const KEY='oche.v1';
+const board=$('#board'),vid=$('#vid');
+let S=null,hist=[],timer=null,mod=1,voice=false,view='home',tab='board';
+let C={game:'x01',start:'501',in:'straight',out:'double',legs:'1',cmode:'std',wvar:'any',skip:'0',names:['Joueur 1','Joueur 2'],input:'manual'};
+let CAL={pts:[],H:null,Hi:null,th:24,k:0,vw:1280,vh:720,err:null,n:0,zoom:null,pose:null};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=(r,a)=>{const t=a*D;return[+(r*Math.sin(t)).toFixed(2),+(-r*Math.cos(t)).toFixed(2)]};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+
+/* ---------- jeux ---------- */
+const LEGS={k:'legs',l:'Manches pour gagner',v:[['1','1'],['2','2'],['3','3'],['5','5']]};
+const IO=[['straight','Simple'],['double','Double'],['master','Master']];
+const GAMES={
+  x01:{name:'X01',desc:'301, 501, 701 : descends pile à zéro.',ico:'<svg viewBox="0 0 68 68"><text x="34" y="44" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="34" fill="currentColor">501</text><circle cx="34" cy="34" r="31" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+    opts:[{k:'start',l:'Score de départ',v:[['301','301'],['501','501'],['701','701'],['901','901']]},{k:'in',l:'Entrée',v:IO},{k:'out',l:'Sortie',v:IO},LEGS]},
+  cricket:{name:'Cricket',desc:'Ferme 15 à 20 et le bull avant les autres.',ico:'<svg viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M8 22L22 8"/><path d="M27 22l14-14M27 8l14 14"/><circle cx="55" cy="15" r="9"/><path d="M50 20l10-10M50 10l10 10"/><path d="M8 40h52M8 54h52" stroke-width="3" opacity=".5"/></svg>',
+    opts:[{k:'cmode',l:'Mode',v:[['std','Standard'],['nopts','Sans points']]},LEGS]},
+  world:{name:'Tour du monde',desc:'Touche 1 à 20 puis le bull, dans l\'ordre.',ico:'<svg viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M34 6a28 28 0 1 1-26 18"/><path d="M8 13v11h11"/><text x="34" y="42" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="22" fill="currentColor" stroke="none">1→20</text></svg>',
+    opts:[{k:'wvar',l:'Cases valides',v:[['any','Toutes'],['double','Doubles'],['triple','Triples']]},{k:'skip',l:'Un double ou un triple fait sauter des numéros',v:[['0','Non'],['1','Oui']]},LEGS]}
+};
+
+/* ---------- cible ---------- */
+function arc(r1,r2,a1,a2){const[a,b]=P(r2,a1),[c,d]=P(r2,a2),[e,f]=P(r1,a2),[g,h]=P(r1,a1);return `M${a} ${b}A${r2} ${r2} 0 0 1 ${c} ${d}L${e} ${f}A${r1} ${r1} 0 0 0 ${g} ${h}Z`}
+function drawBoard(){
+  let s='<circle r="200" fill="#111"/>';
+  ORDER.forEach((n,i)=>{const a1=i*18-9,a2=i*18+9,ev=i%2==0,sc=ev?'#1c1c1c':'#efe4c8',rc=ev?'#d7262c':'#1d9a52';
+    s+=`<path class="seg" d="${arc(R.obull,R.tIn,a1,a2)}" fill="${sc}"/><path class="seg" d="${arc(R.tIn,R.tOut,a1,a2)}" fill="${rc}"/><path class="seg" d="${arc(R.tOut,R.dIn,a1,a2)}" fill="${sc}"/><path class="seg" d="${arc(R.dIn,R.dOut,a1,a2)}" fill="${rc}"/>`;
+    const[x,y]=P(185,i*18);s+=`<text class="num" x="${x}" y="${y}">${n}</text>`});
+  s+=`<circle class="seg" r="${R.obull}" fill="#1d9a52"/><circle class="seg" r="${R.bull}" fill="#d7262c"/><g id="hits"></g>`;
+  board.innerHTML=s;
+}
+function hitAt(x,y){const r=Math.hypot(x,y);if(r>R.dOut)return{n:0,m:0};if(r<=R.bull)return{n:25,m:2};if(r<=R.obull)return{n:25,m:1};
+  let a=Math.atan2(x,-y)/D;if(a<0)a+=360;return{n:ORDER[Math.floor(((a+9)%360)/18)],m:r<=R.tIn?1:r<=R.tOut?3:r<=R.dIn?1:2}}
+function scoreMM(x,y){const r=Math.hypot(x,y);if(r>170)return{n:0,m:0};if(r<=6.35)return{n:25,m:2};if(r<=15.9)return{n:25,m:1};
+  let a=Math.atan2(x,-y)/D;if(a<0)a+=360;return{n:ORDER[Math.floor(((a+9)%360)/18)],m:r<99?1:r<=107?3:r<162?1:2}}
+function realToDisp(x,y){const r=Math.hypot(x,y);if(!r)return[0,0];let f=170+Math.min(25,(r-170)*.5);
+  for(let i=1;i<REAL.length;i++)if(r<=REAL[i][0]){const[a,A]=REAL[i-1],[b,B]=REAL[i];f=A+(r-a)/(b-a)*(B-A);break}
+  return[+(x*f/r).toFixed(1),+(y*f/r).toFixed(1)]}
+function spot(n,m){if(!n)return null;if(n==25)return[0,m==2?0:-14];const r=m==3?(R.tIn+R.tOut)/2:m==2?(R.dIn+R.dOut)/2:(R.tOut+R.dIn)/2;return P(r,ORDER.indexOf(n)*18)}
+const label=(n,m)=>!n?'Raté':n==25?(m==2?'Bull':'25'):(m==3?'T':m==2?'D':'')+n;
+const spoken=(n,m)=>!n?'Raté':n==25?(m==2?'Bull':'Vingt-cinq'):(m==3?'Triple ':m==2?'Double ':'')+n;
+
+/* ---------- finish ---------- */
+const DS=[];for(let n=1;n<=20;n++)DS.push({l:''+n,v:n,m:1,c:(20-n)*.02},{l:'D'+n,v:2*n,m:2,c:4},{l:'T'+n,v:3*n,m:3,c:2});
+DS.push({l:'25',v:25,m:1,c:3},{l:'Bull',v:50,m:2,c:5});
+const PREF=['D20','D16','D8','D10','D18','D12','D4','D6','D14','D2','D1','D9','D11','D13','D15','D17','D19','D3','D5','D7','Bull'];
+const FC={};
+function finals(out){if(FC[out])return FC[out];const f={};DS.forEach(d=>{if(!(out=='straight'||d.m==2||(out=='master'&&d.m==3)))return;
+  const c=d.m==2?PREF.indexOf(d.l)*.3:d.m==3?3:d.c;if(!f[d.v]||f[d.v].fc>c)f[d.v]={...d,fc:c}});return FC[out]=f}
+function checkout(rem,k,out){if(rem<=0||rem>180||k<1)return null;const F=finals(out);if(F[rem])return[F[rem].l];if(k<2)return null;
+  let best=null,bc=1e9;for(const a of DS){const f=F[rem-a.v];if(f&&a.c+f.fc<bc){bc=a.c+f.fc;best=[a.l,f.l]}}if(best||k<3)return best;
+  for(const a of DS)for(const b of DS){if(b.v>a.v)continue;const f=F[rem-a.v-b.v];if(f&&a.c+b.c+f.fc<bc){bc=a.c+b.c+f.fc;best=[a.l,b.l,f.l]}}return best}
+
+/* ---------- logique de partie ---------- */
+const cp=()=>S.players[S.cur];
+const fr=(x,d)=>x.toFixed(d).replace('.',',');
+const avg=p=>p.darts?fr(p.pts/p.darts*3,1):'0,0';
+const mpr=p=>p.darts?fr(p.marksTot/p.darts*3,2):'0,00';
+const camMode=()=>S&&S.input=='cam'&&Cam.on;
+function newGame(c){
+  const names=c.names.map(n=>n.trim()).filter(Boolean);
+  S={cfg:JSON.parse(JSON.stringify(c)),mode:c.game,start:+c.start,in:c.in,out:c.out,legsTo:+c.legs,cmode:c.cmode,wvar:c.wvar,skip:c.skip=='1',input:c.input,
+    players:(names.length?names:['Joueur 1']).map(name=>({name,legs:0,darts:0,pts:0,best:0,n180:0,co:0,marksTot:0,hits:0})),
+    cur:0,legStarter:0,leg:1,visit:[],vStart:0,pending:null,done:false};
+  hist=[];resetLeg();
+}
+function resetLeg(){
+  S.players.forEach(p=>{p.score=S.start;p.opened=S.in=='straight';p.marks={};CR.forEach(t=>p.marks[t]=0);p.cpts=0;p.ti=0});
+  S.cur=S.legStarter;S.visit=[];S.vStart=cp().score;S.pending=null;
+}
+function visitTotal(){
+  if(S.mode=='x01')return S.vStart-cp().score;
+  if(S.mode=='cricket')return S.visit.reduce((a,d)=>a+(d.mk||0),0);
+  return S.visit.filter(d=>d.ok).length;
+}
+function throwDart(n,m,xy,src,unsure){
+  if(!S||S.pending||S.done)return false;
+  hist.push(JSON.stringify(S));
+  const p=cp(),v=n==25?(m==2?50:25):n*m;
+  const d={n,m,v,label:label(n,m),xy:xy||spot(n,m),cam:src=='cam',unsure:!!unsure};
+  S.visit.push(d);p.darts++;
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  if(src=='cam')say(spoken(n,m)+(unsure?', à vérifier':''),true);
+  if(S.mode=='x01'){
+    let val=v;
+    if(!p.opened){if(m==2||(S.in=='master'&&m==3))p.opened=true;else val=0}
+    const r=p.score-val,fin=m==2||(S.out=='master'&&m==3);
+    let bust=false,win=false;
+    if(S.out=='straight'){if(r<0)bust=true;else if(r==0)win=true}
+    else{if(r<0||r==1)bust=true;else if(r==0){if(fin)win=true;else bust=true}}
+    if(bust){p.pts-=S.vStart-p.score;p.score=S.vStart;endVisit('bust');return true}
+    p.score=r;p.pts+=val;
+    if(win){legWon(p);return true}
+  }else if(S.mode=='cricket'){
+    if(CR.includes(n)){const add=Math.min(m,3-p.marks[n]),exc=m-add;p.marks[n]+=add;d.mk=m;p.marksTot+=m;
+      if(S.cmode=='std'&&exc>0&&S.players.some(o=>o!==p&&o.marks[n]<3))p.cpts+=exc*n}
+    if(CR.every(t=>p.marks[t]>=3)&&(S.cmode=='nopts'||S.players.every(o=>o===p||p.cpts>=o.cpts))){legWon(p);return true}
+  }else{
+    const t=SEQ[p.ti];
+    const ok=n&&n==t&&(S.wvar=='any'||(S.wvar=='double'&&m==2)||(S.wvar=='triple'&&(m==3||t==25)));
+    if(ok){d.ok=true;p.hits++;if(t==25){legWon(p);return true}p.ti=Math.min(p.ti+(S.skip?m:1),SEQ.length-1)}
+  }
+  if(S.visit.length==3)endVisit('ok');else{save();render()}
+  return true;
+}
+function endVisit(kind){
+  const t=visitTotal(),p=cp();
+  if(kind=='ok'&&S.mode=='x01'){if(t>p.best)p.best=t;if(t==180)p.n180++}
+  S.pending={kind};
+  say(kind=='bust'?'Bust':S.mode=='x01'?(t==180?'Cent quatre-vingts !':String(t)):'');
+  save();render();
+  if(camMode())Cam.setStatus('wait');else timer=setTimeout(nextPlayer,kind=='bust'?1200:850);
+}
+function nextPlayer(){
+  if(timer){clearTimeout(timer);timer=null}
+  if(!S.pending||S.pending.kind=='leg')return;
+  S.pending=null;S.visit=[];S.cur=(S.cur+1)%S.players.length;S.vStart=cp().score;
+  if(camMode()){Cam.marks=[];if(S.players.length>1)say('À toi, '+cp().name)}
+  save();render();
+}
+function legWon(p){
+  if(S.mode=='x01'){const vt=S.vStart;if(vt>p.best)p.best=vt;if(vt==180)p.n180++;if(vt>p.co)p.co=vt}
+  p.legs++;S.pending={kind:'leg'};
+  if(p.legs>=S.legsTo)S.done=true;
+  say(S.done?'Victoire, '+p.name:'Manche pour '+p.name);
+  save();render();showResult();
+}
+function nextLeg(){S.legStarter=(S.legStarter+1)%S.players.length;S.leg++;resetLeg();Cam.marks=[];hideOv();save();render()}
+function undo(){if(!hist.length)return;if(timer){clearTimeout(timer);timer=null}S=JSON.parse(hist.pop());hideOv();save();render()}
+function endTurn(){
+  if(!S||S.done)return;
+  if(S.pending){nextPlayer();Cam.rebase();return}
+  let g=0;while(!S.pending&&!S.done&&g++<3)throwDart(0,0);
+}
+function onTakeout(){
+  Cam.marks=[];
+  if(view!='play'||!S||S.done||S.input!='cam')return;
+  if(S.pending){if(S.pending.kind!='leg')nextPlayer();return}
+  if(S.visit.length){let g=0;while(!S.pending&&!S.done&&g++<3)throwDart(0,0);if(S.pending&&S.pending.kind!='leg')nextPlayer()}
+}
+
+/* ---------- rendu partie ---------- */
+const MK=['','<svg viewBox="0 0 24 24"><path d="M6 18L18 6"/></svg>','<svg viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 16.5l9-9M7.5 7.5l9 9"/></svg>'];
+function render(){
+  if(!S)return;const p=cp();
+  $('#who').textContent=p.name;
+  const desc=S.mode=='x01'?`${S.start} · ${({straight:'simple',double:'double',master:'master'})[S.out]} out`:GAMES[S.mode].name;
+  $('#legno').textContent=desc+(S.legsTo>1?` · manche ${S.leg}`:'');
+  const el=$('#scores');
+  if(S.mode=='cricket'){
+    const on=i=>i==S.cur?' class="on"':'';
+    el.innerHTML='<div class="scroll"><table class="cr"><thead><tr><th></th>'+S.players.map((q,i)=>`<th${on(i)}>${esc(q.name)}${S.legsTo>1?' · '+q.legs:''}</th>`).join('')+'</tr></thead><tbody>'+
+      CR.map(t=>`<tr${S.players.every(q=>q.marks[t]>=3)?' class="shut"':''}><th>${t==25?'Bull':t}</th>`+S.players.map((q,i)=>`<td${on(i)}>${MK[Math.min(q.marks[t],3)]}</td>`).join('')+'</tr>').join('')+
+      (S.cmode=='std'?'<tr class="pts"><th>Pts</th>'+S.players.map((q,i)=>`<td${on(i)}>${q.cpts}</td>`).join('')+'</tr>':'')+'</tbody></table></div>';
+  }else{
+    el.innerHTML='<div class="cards">'+S.players.map((q,i)=>{
+      const t=SEQ[q.ti],big=S.mode=='world'?(t==25?'Bull':t):q.score;
+      const sub=S.mode=='world'?`Cible · ${q.darts} fléchettes`:`Moy. ${avg(q)} · ${q.darts} fl.`;
+      const legs=S.legsTo>1?`<span class="legs">${q.legs} / ${S.legsTo}</span>`:'';
+      const din=S.mode=='x01'&&!q.opened?`<span class="tag">${S.in=='double'?'Double':'Double ou triple'} pour entrer</span>`:'';
+      return `<div class="card${i==S.cur?' on':''}"><div class="nm"><span>${esc(q.name)}</span>${legs}</div><div class="big">${big}</div><div class="sub">${sub}</div>${din}</div>`}).join('')+'</div>';
+  }
+  const v=S.visit,bust=S.pending&&S.pending.kind=='bust',t=visitTotal();
+  const unit=S.mode=='cricket'?'marques':S.mode=='world'?'touchés':'ce tour';
+  $('#visit').className='visit'+(bust?' bust':'');
+  $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${v[i]?' f':''}${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'score inchangé':unit}</small></div>`;
+  let h='';
+  if(S.pending&&S.pending.kind!='leg'&&camMode())h='Retire tes fléchettes';
+  else if(!S.pending&&!S.done){
+    if(S.mode=='x01'&&p.opened){const co=checkout(p.score,3-v.length,S.out);if(co&&(S.out=='straight'||p.score<=170))h='Finish : '+co.join(' · ')}
+    else if(S.mode=='x01')h=S.in=='double'?'Touche un double pour commencer':'Touche un double ou un triple pour commencer';
+    else if(S.mode=='world'){const tt=SEQ[p.ti];h='Vise '+(S.wvar=='double'?'le double ':S.wvar=='triple'&&tt!=25?'le triple ':'le ')+(tt==25?'bull':tt)}
+  }
+  const un=v.findIndex(d=>d.unsure);if(un>=0&&!S.done)h=`Fléchette ${un+1} près d'un fil : vérifie-la`+(h?' · '+h:'');
+  $('#hint').textContent=h;
+  const hits=$('#hits');if(hits)hits.innerHTML=v.filter(d=>d.xy).map(d=>`<circle class="hit" cx="${d.xy[0]}" cy="${d.xy[1]}" r="6"/>`).join('');
+  $('#undo').disabled=!hist.length;
+  $('#miss').disabled=!!(S.pending||S.done);
+  $('#end').disabled=!!S.done||!!(S.pending&&S.pending.kind=='leg');
+  $('#end').textContent=S.pending&&S.pending.kind!='leg'?'Joueur suivant':'Fin du tour';
+  $('#playNote').textContent=S.input=='cam'?'Détection caméra active : une fléchette mal lue ? Annuler, puis tape la bonne case sur la Cible ou le Pavé.':'Anneaux double et triple élargis pour viser au doigt. Le Pavé est plus précis.';
+}
+function statsTable(){
+  const cols=S.mode=='x01'?[['Moy.',avg],['Meilleur tour',p=>p.best],['180',p=>p.n180],['Finish max',p=>p.co||'—'],['Fléch.',p=>p.darts]]
+    :S.mode=='cricket'?[['MPR',mpr],['Points',p=>p.cpts],['Fléch.',p=>p.darts]]:[['Précision',p=>p.darts?Math.round(p.hits/p.darts*100)+' %':'—'],['Fléch.',p=>p.darts]];
+  return `<div class="scroll"><table class="st"><thead><tr><th>Joueur</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th>Manches</th></tr></thead><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}</td>${cols.map(c=>`<td>${c[1](p)}</td>`).join('')}<td>${p.legs}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function showResult(){
+  const p=cp();
+  $('#ovc').innerHTML=(S.done?`<p class="win">${esc(p.name)} gagne la partie</p>`:`<p class="win">Manche pour ${esc(p.name)}</p><p>${p.legs} / ${S.legsTo} manches gagnées</p>`)+statsTable()+
+    `<div class="row"><button data-act="undo">Annuler la fléchette</button>`+(S.done?`<button data-act="home">Menu</button><button class="pri" data-act="rematch">Revanche</button>`:`<button class="pri" data-act="next">Manche suivante</button>`)+'</div>';
+  $('#ov').hidden=false;
+}
+const hideOv=()=>{$('#ov').hidden=true};
+function say(t,queue){if(!voice||!t)return;try{if(!queue)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
+function save(){store(KEY,{S,hist:hist.slice(-300),C})}
+
+/* ---------- géométrie : homographie + distorsion + pose ---------- */
+function solve(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];
+    for(let r=0;r<n;r++){if(r==c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<=n;k++)A[r][k]-=f*A[c][k]}}
+  return A.map((r,i)=>r[n]/r[i])}
+function mul3(A,B){const C=new Array(9);for(let i=0;i<3;i++)for(let j=0;j<3;j++)C[i*3+j]=A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j];return C}
+function hinv(m){const[a,b,c,d,e,f,g,h,i]=m,det=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);
+  return[e*i-f*h,c*h-b*i,b*f-c*e,f*g-d*i,a*i-c*g,c*d-a*f,d*h-e*g,b*g-a*h,a*e-b*d].map(x=>x/det)}
+const hap=(m,x,y)=>{const w=m[6]*x+m[7]*y+m[8];return[(m[0]*x+m[1]*y+m[2])/w,(m[3]*x+m[4]*y+m[5])/w]};
+function normT(P){let mx=0,my=0;for(const p of P){mx+=p[0];my+=p[1]}mx/=P.length;my/=P.length;let d=0;for(const p of P)d+=Math.hypot(p[0]-mx,p[1]-my);d/=P.length;const s=Math.SQRT2/(d||1);return[s,0,-s*mx,0,s,-s*my,0,0,1]}
+function fitH(src,dst){ // moindres carrés normalisés (Hartley), n >= 4 points
+  const T1=normT(src),T2=normT(dst),N=Array.from({length:8},()=>new Array(8).fill(0)),v=new Array(8).fill(0);
+  src.forEach((p,i)=>{const[x,y]=hap(T1,p[0],p[1]),[u,w]=hap(T2,dst[i][0],dst[i][1]);
+    for(const[row,b]of[[[x,y,1,0,0,0,-u*x,-u*y],u],[[0,0,0,x,y,1,-w*x,-w*y],w]])for(let a=0;a<8;a++){v[a]+=row[a]*b;for(let c=0;c<8;c++)N[a][c]+=row[a]*row[c]}});
+  return mul3(hinv(T2),mul3([...solve(N,v),1],T1));
+}
+const CALREF=[[0,-170],[170,0],[0,170],[-170,0]];
+const CALTXT=['le bord extérieur du double, au milieu du 20 (en haut)','le bord extérieur du double, au milieu du 6 (à droite)','le bord extérieur du double, au milieu du 3 (en bas)','le bord extérieur du double, au milieu du 11 (à gauche)'];
+const ctr=()=>[CAL.vw/2,CAL.vh/2],half=()=>Math.max(CAL.vw,CAL.vh)/2;
+function undistK(p,k){const[cx,cy]=ctr(),S=half(),dx=p[0]-cx,dy=p[1]-cy,f=1/(1+k*(dx*dx+dy*dy)/(S*S));return[cx+dx*f,cy+dy*f]}
+function distK(u,k){if(!k)return u;const[cx,cy]=ctr(),S=half();let x=u[0],y=u[1];for(let i=0;i<8;i++){const dx=x-cx,dy=y-cy,f=1+k*(dx*dx+dy*dy)/(S*S);x=cx+(u[0]-cx)*f;y=cy+(u[1]-cy)*f}return[x,y]}
+function img2board(nx,ny){const u=undistK([nx*CAL.vw,ny*CAL.vh],CAL.k);return hap(CAL.Hi,u[0],u[1])}
+function board2img(x,y){const p=distK(hap(CAL.H,x,y),CAL.k);return[p[0]/CAL.vw,p[1]/CAL.vh]}
+function calcPose(){ // focale estimée depuis l'homographie, puis orientation de la cible vue par la caméra
+  CAL.pose=null;if(!CAL.H)return;
+  const H=CAL.H,[cx,cy]=ctr(),S=2*half(),col=j=>[H[j]-cx*H[6+j],H[3+j]-cy*H[6+j],H[6+j]];
+  const a1=col(0),a2=col(1),a3=col(2),ok=[];
+  const fa=-(a1[0]*a2[0]+a1[1]*a2[1])/(a1[2]*a2[2]),fb=-((a1[0]**2+a1[1]**2)-(a2[0]**2+a2[1]**2))/(a1[2]**2-a2[2]**2);
+  for(const v of[fa,fb])if(isFinite(v)&&v>(.35*S)**2&&v<(3*S)**2)ok.push(Math.sqrt(v));
+  const f=ok.length?ok.reduce((a,b)=>a+b)/ok.length:.8*S,ki=a=>[a[0]/f,a[1]/f,a[2]];
+  let r1=ki(a1),r2=ki(a2),t=ki(a3);const l=2/(Math.hypot(...r1)+Math.hypot(...r2))*(t[2]<0?-1:1);
+  r1=r1.map(x=>x*l);r2=r2.map(x=>x*l);t=t.map(x=>x*l);
+  let r3=[r1[1]*r2[2]-r1[2]*r2[1],r1[2]*r2[0]-r1[0]*r2[2],r1[0]*r2[1]-r1[1]*r2[0]];const n3=Math.hypot(...r3);r3=r3.map(x=>x/n3);
+  const nz=(r3[0]*t[0]+r3[1]*t[1]+r3[2]*t[2])<0?1:-1;
+  CAL.pose={f,r1,r2,r3,t,nz,angle:Math.round(Math.acos(Math.min(1,Math.abs(r3[2])))/D)};
+}
+function proj3(X,Y,Z){const p=CAL.pose,[cx,cy]=ctr(),v=[0,1,2].map(i=>X*p.r1[i]+Y*p.r2[i]+Z*p.r3[i]+p.t[i]);if(v[2]<=1e-6)return null;
+  const d=distK([p.f*v[0]/v[2]+cx,p.f*v[1]/v[2]+cy],CAL.k);return[d[0]/CAL.vw,d[1]/CAL.vh]}
+function dartDir(bx,by){if(!CAL.pose)return null;const a=proj3(bx,by,0),b=proj3(bx,by,CAL.pose.nz*60);return a&&b?[b[0]-a[0],b[1]-a[1]]:null}
+function wireDist(x,y){const r=Math.hypot(x,y);let m=Math.min(...[6.35,15.9,99,107,162,170].map(b=>Math.abs(r-b)));
+  if(r>15.9&&r<172){let a=Math.atan2(x,-y)/D;if(a<0)a+=360;const q=(a+9)%18;m=Math.min(m,r*Math.sin(Math.min(q,18-q)*D))}return m}
+function computeCal(){
+  if(CAL.pts.length==4){CAL.k=0;CAL.err=null;CAL.n=0;CAL.H=fitH(CALREF,CAL.pts.map(p=>[p[0]*CAL.vw,p[1]*CAL.vh]));CAL.Hi=hinv(CAL.H)}else CAL.H=CAL.Hi=null;
+  calcPose();Cam.buildMask();
+}
+function saveCal(){store('oche.cal2',{pts:CAL.pts,th:CAL.th,k:CAL.k,vw:CAL.vw,vh:CAL.vh,err:CAL.err,n:CAL.n,zoom:CAL.zoom,H:CAL.H})}
+
+/* ---------- affinage automatique sur les anneaux ---------- */
+function sampleRGB(img,x,y){x-=.5;y-=.5;const w=img.width,h=img.height;if(x<1||y<1||x>=w-2||y>=h-2)return null;
+  const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,d=img.data,o=[0,0,0];
+  for(let c=0;c<3;c++){const i=(y0*w+x0)*4+c,a=d[i]*(1-fx)+d[i+4]*fx,b=d[i+w*4]*(1-fx)+d[i+w*4+4]*fx;o[c]=a*(1-fy)+b*fy}return o}
+function edgeAt(img,ang,r,span,tan){ // frontière de couleur : le long d'un rayon (anneaux) ou d'un arc (limites de secteurs)
+  const step=.25,pos=tan?s=>{const a=ang+s/r;return[r*Math.sin(a),-r*Math.cos(a)]}:s=>[(r+s)*Math.sin(ang),-(r+s)*Math.cos(ang)],s0=-span-2.75,prof=[];
+  for(let s=s0;s<=span+2.75+1e-9;s+=step){const b=pos(s),q=board2img(b[0],b[1]),c=sampleRGB(img,q[0]*img.width,q[1]*img.height);if(!c)return null;prof.push(c)}
+  const K=8,G=2,resp=new Float32Array(prof.length);let bi=-1,bv=0;
+  for(let i=K+G;i<prof.length-K-G;i++){let a0=0,a1=0,a2=0,b0=0,b1=0,b2=0;
+    for(let j=G;j<G+K;j++){const p=prof[i-j],q=prof[i+j];a0+=p[0];a1+=p[1];a2+=p[2];b0+=q[0];b1+=q[1];b2+=q[2]}
+    const v=Math.hypot(a0-b0,a1-b1,a2-b2)/K;resp[i]=v;if(v>bv){bv=v;bi=i}}
+  if(bi<1||bv<28)return null;
+  let sec=0;for(let i=0;i<resp.length;i++)if(Math.abs(i-bi)*step>2&&resp[i]>sec)sec=resp[i];
+  if(sec>bv*.85)return null;
+  const y0=resp[bi-1],y2=resp[bi+1],den=y0-2*bv+y2,dl=den<0?Math.max(-.5,Math.min(.5,.5*(y0-y2)/den)):0;
+  const b=pos(s0+(bi+dl)*step),q=board2img(b[0],b[1]);return[q[0]*CAL.vw,q[1]*CAL.vh];
+}
+function fitModel(pairs){ // homographie + distorsion radiale, avec rejet des points aberrants
+  const evalK=(k,P)=>{const H=fitH(P.map(q=>q.b),P.map(q=>undistK(q.p,k)));let e=0;
+    const res=P.map(q=>{const r=distK(hap(H,q.b[0],q.b[1]),k),d=Math.hypot(r[0]-q.p[0],r[1]-q.p[1]);e+=d*d;return d});return{e,H,res,k}};
+  const search=P=>{let best=null;for(let k=-.3;k<=.3001;k+=.025){const r=evalK(k,P);if(!best||r.e<best.e)best=r}
+    for(const st of[.01,.004,.0015])for(const k of[best.k-st,best.k+st]){const r=evalK(k,P);if(r.e<best.e)best=r}return best};
+  let P=pairs,best=search(P);
+  for(let it=0;it<3;it++){const med=[...best.res].sort((a,b)=>a-b)[best.res.length>>1],lim=Math.max(1.2,3*med),Q=P.filter((q,i)=>best.res[i]<=lim);
+    if(Q.length<20||Q.length==P.length)break;P=Q;best=search(P)}
+  return{...best,P};
+}
+let refining=false;
+async function refineCal(){
+  if(!Cam.on||!CAL.H||refining)return;refining=true;
+  const q=$('#calQ');q.className='calq';q.textContent='Affinage au fil près…';
+  await new Promise(r=>setTimeout(r,40));
+  const img=Cam.grabRGB();let fit=null;
+  const save={H:CAL.H,Hi:CAL.Hi,k:CAL.k};
+  for(let it=0;it<4;it++){
+    const pairs=[],span=it?2.2:3.5;
+    for(let i=0;i<72;i++){const a=i*5*D;for(const r of[99,107,162,170]){const p=edgeAt(img,a,r,span);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
+    for(let i=0;i<20;i++){const a=(i*18-9)*D;for(const r of[35,60,85,103,125,145,166]){const p=edgeAt(img,a,r,span,1);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
+    for(let i=0;i<24;i++){const a=(i*15+7)*D;for(const r of[6.35,15.9]){const p=edgeAt(img,a,r,Math.min(span,2),0);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
+    if(pairs.length<30)break;
+    fit=fitModel(pairs);CAL.H=fit.H;CAL.k=fit.k;CAL.Hi=hinv(CAL.H);if(window.__ochedbg)window.__ochedbg.pairs=pairs;
+  }
+  refining=false;
+  if(!fit){Object.assign(CAL,save);q.className='calq bad';q.textContent='Affinage impossible : pas assez de repères nets. Plus de lumière, cible entière dans l\'image, points un peu plus précis, puis réessaie.';return}
+  let e=0;for(const p of fit.P){const b=img2board(p.p[0]/CAL.vw,p.p[1]/CAL.vh);e+=(b[0]-p.b[0])**2+(b[1]-p.b[1])**2}
+  CAL.err=Math.sqrt(e/fit.P.length);CAL.n=fit.P.length;
+  CAL.pts=CALREF.map(([x,y])=>board2img(x,y));
+  calcPose();Cam.buildMask();saveCal();showCalQ();drawOv();
+}
+function showCalQ(){
+  const q=$('#calQ');if(CAL.err==null){q.className='calq';q.textContent=CAL.H?'Calibration par les 4 points seulement : lance « Affiner au fil près ».':'';return}
+  const e=CAL.err,a=CAL.pose?CAL.pose.angle:null;
+  q.className='calq '+(e<1?'good':e>2?'bad':'');
+  q.textContent=`Précision estimée ±${fr(e,1)} mm sur ${CAL.n} repères`+(a!=null?` · caméra à ${a}° de l'axe de la cible`:'')+
+    (a!=null&&a<20?' — trop de face : mets le téléphone plus en biais.':e>2?' — recommence en plaçant mieux les points.':e<1?' — excellent.':'');
+}
+
+/* ---------- moteur caméra ---------- */
+const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:null,base:null,empty:null,fBase:null,mask:null,bArea:0,
+  moving:false,stable:0,idle:0,n:0,marks:[],blob:null,line:null,test:false,status:'off',iv:null,wl:null,
+  async start(){
+    if(this.on)return true;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('api');
+    this.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    this.track=this.stream.getVideoTracks()[0];
+    vid.srcObject=this.stream;await vid.play();
+    await new Promise(r=>{if(vid.videoWidth)r();else vid.onloadedmetadata=r});
+    const vw=vid.videoWidth,vh=vid.videoHeight;
+    if(Math.abs(vw/vh-CAL.vw/CAL.vh)>.01){CAL.pts=[];CAL.H=CAL.Hi=null;CAL.err=null;CAL.k=0}
+    if(!CAL.H){CAL.vw=vw;CAL.vh=vh}
+    this.H=Math.round(this.W*vh/vw);
+    const cv=document.createElement('canvas');cv.width=this.W;cv.height=this.H;this.cx=cv.getContext('2d',{willReadFrequently:true});
+    const fc=document.createElement('canvas');fc.width=vw;fc.height=vh;this.fcx=fc.getContext('2d',{willReadFrequently:true});
+    $('#camBox').style.aspectRatio=vw+'/'+vh;
+    $('#camMsg').hidden=true;this.on=true;
+    await this.setupZoom();if(CAL.H&&$('#lockExp').checked)this.lock(true);
+    this.buildMask();
+    this.iv=setInterval(()=>this.tick(),66);this.awake();
+    return true;
+  },
+  caps(){try{return this.track&&this.track.getCapabilities?this.track.getCapabilities():{}}catch(e){return{}}},
+  async setupZoom(){
+    const z=this.caps().zoom;if(!z||z.max<=z.min){$('#zoomRow').hidden=true;return}
+    const el=$('#zoom');el.min=z.min;el.max=z.max;el.step=z.step||.1;
+    if(CAL.zoom!=null)try{await this.track.applyConstraints({advanced:[{zoom:CAL.zoom}]})}catch(e){}
+    const cur=(this.track.getSettings()||{}).zoom;el.value=cur??z.min;$('#zoomV').textContent=fr(+el.value,1)+'×';$('#zoomRow').hidden=false;
+  },
+  async lock(on){
+    const c=this.caps(),m=on?'manual':'continuous',a={};
+    if(c.exposureMode&&c.exposureMode.includes(m))a.exposureMode=m;
+    if(c.whiteBalanceMode&&c.whiteBalanceMode.includes(m))a.whiteBalanceMode=m;
+    if(!Object.keys(a).length)return false;
+    try{await this.track.applyConstraints({advanced:[a]});this.rebase();return true}catch(e){return false}
+  },
+  stop(){clearInterval(this.iv);if(this.stream)this.stream.getTracks().forEach(t=>t.stop());this.on=false;this.stream=null;$('#camMsg').hidden=false;$('#camMsg').textContent='Caméra coupée';this.setStatus('off')},
+  async awake(){try{if(navigator.wakeLock)this.wl=await navigator.wakeLock.request('screen')}catch(e){}},
+  rebase(){this.prev=this.base=this.empty=this.fBase=null;this.n=0;this.moving=false;this.stable=0},
+  buildMask(){
+    const W=this.W,H=this.H;this.mask=null;this.bArea=0;
+    if(!CAL.Hi){this.setStatus(this.on?'nocal':'off');return}
+    const m=new Uint8Array(W*H);let b=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[u,v]=img2board((x+.5)/W,(y+.5)/H),r=Math.hypot(u,v);if(r<=330){m[y*W+x]=1;if(r<=170)b++}}
+    this.mask=m;this.bArea=Math.max(b,1);this.rebase();this.setStatus(this.on?'ready':'off');
+  },
+  grab(){ // basse résolution, niveaux de gris, flou 3x3 contre le bruit
+    const W=this.W,H=this.H;this.cx.drawImage(vid,0,0,W,H);const d=this.cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H),o=new Uint8Array(W*H);
+    for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;o[i]=(g[i-W-1]+g[i-W]+g[i-W+1]+g[i-1]+g[i]+g[i+1]+g[i+W-1]+g[i+W]+g[i+W+1])/9}
+    return o},
+  grabRGB(){const c=this.fcx.canvas;this.fcx.drawImage(vid,0,0,c.width,c.height);return this.fcx.getImageData(0,0,c.width,c.height)},
+  grabFull(){const im=this.grabRGB(),d=im.data,g=new Uint8Array(im.width*im.height);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return{g,w:im.width,h:im.height}},
+  gain(a,b){ // compensation de luminosité, calculée seulement sur les pixels qui n'ont pas changé
+    const m=this.mask;let g=1;for(let it=0;it<2;it++){let sa=0,sb=0;for(let i=0;i<a.length;i+=3)if(m[i]&&Math.abs(a[i]-b[i]*g)<12){sa+=a[i];sb+=b[i]}if(sb)g=Math.min(1.4,Math.max(.7,sa/sb))}return g},
+  tick(){
+    if(vid.readyState<2)return;
+    if(!this.mask){drawOv();return}
+    const g=this.grab();
+    if(!this.prev){this.prev=g;this.base=g;if(!this.empty)this.empty=g;this.fBase=this.grabFull();drawOv();return}
+    const m=this.mask,th=CAL.th,pv=this.prev;let mv=0;
+    for(let i=0;i<g.length;i++)if(m[i]&&Math.abs(g[i]-pv[i])>th)mv++;
+    this.prev=g;
+    if(mv>Math.max(8,this.bArea*.0006)){this.moving=true;this.stable=0;this.idle=0;if(this.status!='wait')this.setStatus('move')}
+    else if(this.moving){if(++this.stable>=5){this.moving=false;this.settle(g)}}
+    else if(++this.idle>45){this.idle=0;this.refresh(g)}
+    drawOv();
+  },
+  diff(a,b,comps){
+    const W=this.W,H=this.H,m=this.mask,th=CAL.th,n=a.length,bin=new Uint8Array(n),gn=this.gain(a,b);let total=0;
+    for(let i=0;i<n;i++)if(m[i]&&Math.abs(a[i]-b[i]*gn)>th){bin[i]=1;total++}
+    if(!comps)return{total};
+    const cl=new Uint8Array(n);
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!bin[i])continue;
+      if(bin[i-1]+bin[i+1]+bin[i-W]+bin[i+W]+bin[i-W-1]+bin[i-W+1]+bin[i+W-1]+bin[i+W+1]>=2)cl[i]=1}
+    const seen=new Uint8Array(n),st=[],cs=[];
+    for(let s=0;s<n;s++){if(!cl[s]||seen[s])continue;const pts=[];let x0=1e9,y0=1e9,x1=-1,y1=-1;st.push(s);seen[s]=1;
+      while(st.length){const i=st.pop();pts.push(i);const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        for(const j of[i-1,i+1,i-W,i+W,i-W-1,i-W+1,i+W-1,i+W+1]){if(j<0||j>=n||seen[j]||!cl[j]||Math.abs(j%W-x)>1)continue;seen[j]=1;st.push(j)}}
+      if(pts.length>=4)cs.push({pts,x0,y0,x1,y1})}
+    if(!cs.length)return{total,big:[]};
+    // une fléchette apparaît souvent en plusieurs morceaux (tige sombre sur segment noir) : on regroupe les morceaux voisins
+    cs.sort((a,b)=>b.pts.length-a.pts.length);
+    const g=cs[0],gap=Math.sqrt(this.bArea/Math.PI)*.3;let big=[...g.pts],grew=true;const used=new Set([0]);
+    while(grew){grew=false;for(let i=1;i<cs.length;i++){if(used.has(i))continue;const c=cs[i];
+      const dx=Math.max(0,c.x0-g.x1,g.x0-c.x1),dy=Math.max(0,c.y0-g.y1,g.y0-c.y1);
+      if(Math.hypot(dx,dy)<=gap&&c.pts.length>=Math.max(4,cs[0].pts.length*.02)){used.add(i);big=big.concat(c.pts);g.x0=Math.min(g.x0,c.x0);g.y0=Math.min(g.y0,c.y0);g.x1=Math.max(g.x1,c.x1);g.y1=Math.max(g.y1,c.y1);grew=true}}}
+    return{total,big};
+  },
+  settle(g){
+    const minA=this.bArea*.001,maxA=this.bArea*.09,fCur=this.grabFull();
+    if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty);
+      if(de.total<minA){this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.setStatus('ready');onTakeout();return}}
+    const d=this.diff(g,this.base,true),fPrev=this.fBase;
+    this.base=g;this.fBase=fCur;
+    if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),area:d.big.length,total:d.total,minA,maxA});
+    if(d.big.length<minA){this.setStatus(S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready');return}
+    if(d.big.length>maxA){this.setStatus('big');return}
+    if(this.n>0&&this.empty){ // la zone a retrouvé son aspect « cible vide » : c'est une fléchette retirée, pas lancée
+      const gn=this.gain(g,this.empty),th=CAL.th;let back=0;for(const i of d.big)if(Math.abs(g[i]-this.empty[i]*gn)<=th)back++;
+      if(back>d.big.length*.7){this.n=Math.max(0,this.n-1);this.setStatus('ready');return}}
+    const r=this.locate(d.big,fCur,fPrev);
+    const[bx,by]=img2board(r.tip[0],r.tip[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=wd<1;
+    this.n++;this.marks.push(r.tip);this.blob=d.big;this.line=r.line;
+    this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
+    if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
+    else if(view=='play'&&S&&S.input=='cam')throwDart(sc.n,sc.m,realToDisp(bx,by),'cam',un);
+  },
+  refresh(g){if(this.moving||!this.base)return;const d=this.diff(g,this.base);if(d.total<this.bArea*.0005){this.base=g;this.fBase=this.grabFull();if(this.n==0)this.empty=g}},
+  locate(pts,fCur,fPrev){
+    const W=this.W,H=this.H;let mx=0,my=0;for(const i of pts){mx+=i%W;my+=(i/W)|0}mx/=pts.length;my/=pts.length;
+    let sxx=0,syy=0,sxy=0;for(const i of pts){const dx=i%W-mx,dy=((i/W)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
+    const tr=sxx+syy,dt=Math.sqrt(Math.max(0,(sxx-syy)**2/4+sxy*sxy)),l1=tr/2+dt,l2=Math.max(tr/2-dt,1e-6),el=Math.sqrt(l1/l2);
+    const a=.5*Math.atan2(2*sxy,sxx-syy);let ax=Math.cos(a),ay=Math.sin(a);
+    // direction de la fléchette prédite par la pose de la caméra (de la pointe vers l'empennage)
+    const cb=img2board((mx+.5)/W,(my+.5)/H),dd=dartDir(cb[0],cb[1]);
+    let dx=0,dy=0;if(dd){dx=dd[0]*W;dy=dd[1]*H}const dl=Math.hypot(dx,dy);
+    if(el<1.6&&dl>3){ax=dx/dl;ay=dy/dl}
+    const T=pts.map(i=>{const x=i%W-mx,y=((i/W)|0)-my;return[x*ax+y*ay,-x*ay+y*ax,i]});
+    let t0=1e9,t1=-1e9;for(const p of T){if(p[0]<t0)t0=p[0];if(p[0]>t1)t1=p[0]}
+    let sign;
+    if(dl>3)sign=ax*dx+ay*dy>=0?1:-1;
+    else{const L=t1-t0||1,w=(lo,hi)=>{let a=1e9,b=-1e9;for(const[t,s]of T)if(t>=lo&&t<=hi){if(s<a)a=s;if(s>b)b=s}return b-a};sign=w(t0,t0+L*.25)<=w(t1-L*.25,t1)?1:-1}
+    const tt=sign>0?t0:t1,fe=sign>0?t1:t0;
+    const cand=T.filter(p=>Math.abs(p[0]-tt)<=2);let bp=1e9;for(const p of cand)bp=Math.min(bp,Math.abs(p[1]));
+    let sx=0,sy=0,c=0;for(const p of cand)if(Math.abs(p[1])<=bp+1){sx+=p[2]%W;sy+=(p[2]/W)|0;c++}
+    const lx=sx/c,ly=sy/c;
+    // affinage en pleine résolution : on suit la pointe le long de l'axe jusqu'à sa fin
+    const fw=fCur.w,fh=fCur.h,kx=fw/W,ky=fh/H;let ux=-sign*ax*kx,uy=-sign*ay*ky;const ul=Math.hypot(ux,uy);ux/=ul;uy/=ul;
+    const px=-uy,py=ux,x0=(lx+.5)*kx-ux*8,y0=(ly+.5)*ky-uy*8;
+    let gn=1;const R0=60;for(let it=0;it<2;it++){let ga=0,gb=0;for(let y=Math.max(0,(y0|0)-R0);y<Math.min(fh,(y0|0)+R0);y+=2)for(let x=Math.max(0,(x0|0)-R0);x<Math.min(fw,(x0|0)+R0);x+=2){const a=fCur.g[y*fw+x],b=fPrev.g[y*fw+x];if(Math.abs(a-b*gn)<12){ga+=a;gb+=b}}if(gb)gn=Math.min(1.4,Math.max(.7,ga/gb))}
+    const thr=CAL.th*.55;
+    let last=null,gap=0,lat=0;const prof=[];
+    const at=(X,Y)=>{X-=.5;Y-=.5;const x0=Math.floor(X),y0=Math.floor(Y);if(x0<0||y0<0||x0>=fw-1||y0>=fh-1)return 0;const fx=X-x0,fy=Y-y0,i=y0*fw+x0,
+      d=k=>Math.abs(fCur.g[k]-fPrev.g[k]*gn);return(d(i)*(1-fx)+d(i+1)*fx)*(1-fy)+(d(i+fw)*(1-fx)+d(i+fw+1)*fx)*fy};
+    for(let s=0;s<70;s+=.5){
+      const cx=x0+ux*s+px*lat,cy=y0+uy*s+py*lat;let bv=0,bo=0;
+      for(let o=-2;o<=2;o+=.5){const v=at(cx+px*o,cy+py*o);if(v>bv){bv=v;bo=o}}
+      prof.push([s,bv,cx+px*bo,cy+py*bo]);
+      if(bv>thr){last=prof.length-1;gap=0;lat+=Math.max(-.3,Math.min(.3,bo*.3))}
+      else if(++gap>8)break;
+    }
+    if(window.__ochedbg)window.__ochedbg.prof={prof:prof.map(p=>[p[0],Math.round(p[1]),Math.round(p[2]),Math.round(p[3])]),x0,y0,ux,uy,last,thr,gn,fw};
+    if(last!=null){ // bord à mi-hauteur : pointe localisée au sous-pixel, indépendamment du seuil
+      const hits=prof.slice(Math.max(0,last-16),last+1).map(p=>p[1]).sort((a,b)=>a-b),lvl=hits[hits.length>>1]/2;
+      let j=last;while(j+1<prof.length&&prof[j+1][1]>=lvl)j++;
+      const a=prof[j],b=prof[j+1];
+      if(b&&a[1]>b[1]){const t=(a[1]-lvl)/(a[1]-b[1]);last=[a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t]}else last=[a[2],a[3]];
+    }
+    const tip=last?[last[0]/fw,last[1]/fh]:[(lx+.5)/W,(ly+.5)/H];
+    const ex=mx+ax*fe,ey=my+ay*fe;
+    return{tip,line:[tip,[(ex+.5)/W,(ey+.5)/H]]};
+  },
+  setStatus(s,extra){
+    this.status=s;
+    const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',dart:'Fléchette : '+(extra||'')}[s];
+    for(const el of[$('#hdrPill'),$('#homePill')]){el.textContent=txt;el.className='pill '+s}
+    $('#hdrPill').hidden=!(this.on&&view!='home');
+  }
+};
+
+/* ---------- overlay vidéo ---------- */
+function drawOv(){
+  const c=$('#ovl'),box=$('#camBox'),w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;
+  const dpr=devicePixelRatio||1;if(c.width!=Math.round(w*dpr)||c.height!=Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  if(Cam.blob&&(Cam.test||view=='play')){x.fillStyle='rgba(255,40,40,.4)';const W=Cam.W,H=Cam.H,sw=w/W+.6,sh=h/H+.6;for(const i of Cam.blob)x.fillRect((i%W)/W*w,((i/W)|0)/H*h,sw,sh)}
+  if(CAL.H){
+    x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.1;
+    for(const r of[6.35,15.9,99,107,162,170]){x.beginPath();for(let a=0;a<=360;a+=4){const[u,v]=board2img(r*Math.sin(a*D),-r*Math.cos(a*D));a?x.lineTo(u*w,v*h):x.moveTo(u*w,v*h)}x.stroke()}
+    x.beginPath();for(let i=0;i<20;i++){const a=(i*18-9)*D,[p,q]=board2img(15.9*Math.sin(a),-15.9*Math.cos(a)),[s,t]=board2img(170*Math.sin(a),-170*Math.cos(a));x.moveTo(p*w,q*h);x.lineTo(s*w,t*h)}x.stroke();
+    x.font='700 16px "Barlow Condensed",sans-serif';x.fillStyle='#ffd400';x.textAlign='center';x.textBaseline='middle';
+    ORDER.forEach((n,i)=>{const[u,v]=board2img(...P(188,i*18));x.fillText(n,u*w,v*h)});
+  }
+  if(Cam.line&&(Cam.test||view=='play')){const[a,b]=Cam.line;x.strokeStyle='#00e5ff';x.lineWidth=2;x.beginPath();x.moveTo(a[0]*w,a[1]*h);x.lineTo(b[0]*w,b[1]*h);x.stroke()}
+  if(view=='cal'){x.lineWidth=2.5;CAL.pts.forEach((p,i)=>{x.strokeStyle='#ffd400';x.beginPath();x.arc(p[0]*w,p[1]*h,13,0,7);x.stroke();x.fillStyle='#ffd400';x.font='700 15px Inter,sans-serif';x.fillText(i+1,p[0]*w,p[1]*h-24)})}
+  for(const p of Cam.marks){const X=p[0]*w,Y=p[1]*h;x.strokeStyle='#111';x.lineWidth=3;x.beginPath();x.moveTo(X-9,Y);x.lineTo(X+9,Y);x.moveTo(X,Y-9);x.lineTo(X,Y+9);x.stroke();x.strokeStyle='#ffd400';x.lineWidth=1.5;x.stroke()}
+  if(view=='cal'&&drag>=0&&Cam.on&&CAL.pts[drag]){ // loupe x4 au-dessus du doigt
+    const p=CAL.pts[drag],Rl=58,Z=4,X=p[0]*w,Y=p[1]*h,lx=Math.min(w-Rl-4,Math.max(Rl+4,X)),ly=Y-Rl-36>Rl?Y-Rl-36:Y+Rl+36;
+    const vw=vid.videoWidth,vh=vid.videoHeight,sw=2*Rl/(w/vw)/Z,sh=2*Rl/(h/vh)/Z;
+    x.save();x.beginPath();x.arc(lx,ly,Rl,0,7);x.clip();x.drawImage(vid,p[0]*vw-sw/2,p[1]*vh-sh/2,sw,sh,lx-Rl,ly-Rl,2*Rl,2*Rl);x.restore();
+    x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(lx,ly,Rl,0,7);x.stroke();
+    x.strokeStyle='#ffd400';x.lineWidth=1.5;x.beginPath();x.moveTo(lx-14,ly);x.lineTo(lx+14,ly);x.moveTo(lx,ly-14);x.lineTo(lx,ly+14);x.stroke();
+  }
+}
+
+/* ---------- calibration ---------- */
+let drag=-1;
+function calText(){
+  if(Cam.test)return;
+  $('#calStep').textContent=!Cam.on?'Autorise la caméra pour commencer.':CAL.pts.length<4?`Point ${CAL.pts.length+1} / 4 : pose le doigt puis glisse sur ${CALTXT[CAL.pts.length]} en t'aidant de la loupe.`:'Les cercles blancs doivent coller aux fils. Glisse un point jaune si besoin (l\'affinage se relance), puis Valider.';
+  showCalQ();
+}
+function evPos(e){const r=$('#ovl').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
+$('#ovl').addEventListener('pointerdown',e=>{
+  if(view!='cal'||!Cam.on)return;const[px,py,r]=evPos(e);
+  drag=CAL.pts.findIndex(p=>Math.hypot((p[0]-px)*r.width,(p[1]-py)*r.height)<30);
+  if(drag<0&&CAL.pts.length<4){CAL.pts.push([px,py]);drag=CAL.pts.length-1}
+  if(drag>=0)$('#ovl').setPointerCapture(e.pointerId);computeCal();calText();drawOv();
+});
+$('#ovl').addEventListener('pointermove',e=>{if(drag<0)return;const[px,py]=evPos(e);CAL.pts[drag]=[Math.min(1,Math.max(0,px)),Math.min(1,Math.max(0,py))];
+  if(CAL.pts.length==4){CAL.k=0;CAL.H=fitH(CALREF,CAL.pts.map(p=>[p[0]*CAL.vw,p[1]*CAL.vh]));CAL.Hi=hinv(CAL.H)}drawOv()});
+$('#ovl').addEventListener('pointerup',()=>{if(drag<0)return;drag=-1;computeCal();saveCal();calText();drawOv();if(CAL.pts.length==4)refineCal()});
+async function ensureCam(){
+  if(Cam.on)return true;
+  try{await Cam.start();return true}catch(e){
+    $('#camMsg').hidden=false;
+    $('#camMsg').textContent=inFrame()?'La caméra est bloquée dans cet aperçu. Ouvre l\'appli depuis son propre lien en HTTPS.':e.name=='NotAllowedError'?'Accès à la caméra refusé. Autorise-le dans les réglages du navigateur puis réessaie.':location.protocol!='https:'&&location.hostname!='localhost'?'La caméra a besoin d\'une adresse en https://.':'Caméra indisponible sur cet appareil ou ce navigateur.';
+    return false}
+}
+let calBack='home';
+async function openCal(back){
+  calBack=back||'home';show('cal');$('#calSlot').appendChild($('#camBox'));$('#camBox').classList.add('calib');
+  calText();await ensureCam();calText();drawOv();
+}
+$('#toCal').addEventListener('click',()=>openCal('home'));
+$('#calReset').addEventListener('click',()=>{CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();saveCal();calText();drawOv()});
+$('#calRefine').addEventListener('click',refineCal);
+$('#calTest').addEventListener('click',()=>{Cam.test=!Cam.test;$('#calTest').setAttribute('aria-pressed',Cam.test);$('#calTest').classList.toggle('sel',Cam.test);Cam.marks=[];Cam.blob=Cam.line=null;Cam.rebase();
+  $('#calStep').textContent=Cam.test?'Test : plante une fléchette, l\'appli annonce la case lue (trait bleu = axe vu, croix = pointe). Retire-la pour recommencer.':'';calText()});
+function leaveCal(){Cam.test=false;$('#calTest').classList.remove('sel');Cam.marks=[];Cam.blob=Cam.line=null;$('#camBox').classList.remove('calib');saveCal()}
+$('#calBack').addEventListener('click',()=>{leaveCal();goHome()});
+$('#calOk').addEventListener('click',()=>{if(CAL.pts.length<4){$('#calStep').textContent='Place les 4 points avant de valider.';return}
+  leaveCal();if(Cam.on&&$('#lockExp').checked)Cam.lock(true);if(calBack=='start')startGame();else goHome()});
+$('#sens').addEventListener('input',e=>{CAL.th=+e.target.value;$('#sensV').textContent=e.target.value;saveCal()});
+$('#zoom').addEventListener('input',async e=>{const v=+e.target.value;$('#zoomV').textContent=fr(v,1)+'×';CAL.zoom=v;
+  try{await Cam.track.applyConstraints({advanced:[{zoom:v}]})}catch(err){}
+  if(CAL.pts.length){CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();$('#calStep').textContent='Zoom modifié : replace les 4 points.'}saveCal();drawOv()});
+$('#lockExp').addEventListener('change',e=>{if(Cam.on)Cam.lock(e.target.checked)});
+
+/* ---------- lobby ---------- */
+function drawHome(){
+  $('#tiles').innerHTML=Object.entries(GAMES).map(([k,g])=>`<button class="tile${C.game==k?' sel':''}" data-g="${k}"><span class="ico">${g.ico}</span><span><b>${g.name}</b><span>${g.desc}</span></span></button>`).join('');
+  const g=GAMES[C.game];$('#setTitle').textContent='Réglages '+g.name;
+  $('#settings').innerHTML=g.opts.map(o=>`<div class="opt"><label>${o.l}</label><div class="seg" data-k="${o.k}">${o.v.map(([v,l])=>`<button data-v="${v}" class="${C[o.k]==v?'sel':''}">${l}</button>`).join('')}</div></div>`).join('');
+  $('#plist').innerHTML=C.names.map((n,i)=>`<div class="pl"><input data-i="${i}" value="${esc(n)}" maxlength="20" aria-label="Joueur ${i+1}">${C.names.length>1?`<button data-rm="${i}" aria-label="Retirer">✕</button>`:''}</div>`).join('');
+  $('#addp').hidden=C.names.length>=8;
+  $$('#inmode button').forEach(b=>b.classList.toggle('sel',b.dataset.v==C.input));
+  $('#camInfo').textContent=inFrame()?'Ici, dans Claude, la caméra est bloquée : la détection marche quand tu ouvres l\'appli depuis son propre lien en HTTPS. Le comptage manuel marche partout.':C.input=='cam'?(CAL.pts.length==4?'Calibration enregistrée. Si tu as bougé le téléphone, recalibre.':'Calibre la caméra avant la première partie.'):'Tu entres les fléchettes sur une cible ou un pavé.';
+  $('#resume').hidden=!(S&&!S.done&&(S.visit.length||S.players.some(p=>p.darts)));
+}
+const inFrame=()=>{try{return window.self!==window.top}catch(e){return true}};
+$('#tiles').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){C.game=b.dataset.g;drawHome();store(KEY+'.c',C)}});
+$('#settings').addEventListener('click',e=>{const b=e.target.closest('button'),g=e.target.closest('.seg');if(b&&g){C[g.dataset.k]=b.dataset.v;drawHome();store(KEY+'.c',C)}});
+$('#inmode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){C.input=b.dataset.v;drawHome();store(KEY+'.c',C)}});
+$('#plist').addEventListener('input',e=>{if(e.target.dataset.i!=null){C.names[+e.target.dataset.i]=e.target.value;store(KEY+'.c',C)}});
+$('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){C.names.splice(+b.dataset.rm,1);drawHome()}});
+$('#addp').addEventListener('click',()=>{C.names.push('Joueur '+(C.names.length+1));drawHome();const ins=$$('#plist input');ins[ins.length-1].select()});
+$('#shuf').addEventListener('click',()=>{for(let i=C.names.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[C.names[i],C.names[j]]=[C.names[j],C.names[i]]}drawHome()});
+$('#start').addEventListener('click',startGame);
+$('#resume').addEventListener('click',async()=>{if(S.input=='cam'&&!(await ensureCam()))S.input='manual';enterPlay()});
+async function startGame(){
+  if(C.input=='cam'){
+    if(CAL.pts.length<4){openCal('start');return}
+    if(!(await ensureCam())){openCal('start');return}
+    if(!voice)toggleVoice();
+  }
+  if(timer)clearTimeout(timer);timer=null;
+  newGame(C);store(KEY+'.c',C);save();Cam.rebase();Cam.marks=[];enterPlay();
+}
+function enterPlay(){
+  show('play');tab=S.input=='cam'?'cam':(load(KEY+'.tab')||'board');if(tab=='cam'&&S.input!='cam')tab='board';
+  $('#camSlot').appendChild($('#camBox'));setTab(tab);render();
+  if(S.pending){if(S.pending.kind=='leg')showResult();else if(!camMode())nextPlayer()}
+}
+function goHome(){show('home');drawHome()}
+
+/* ---------- vues, onglets, saisie ---------- */
+function show(v){view=v;$('#vHome').hidden=v!='home';$('#vCal').hidden=v!='cal';$('#vPlay').hidden=v!='play';$('#menu').hidden=v!='play';Cam.setStatus(Cam.status);window.scrollTo(0,0)}
+function setTab(t){tab=t;$$('[data-tab]').forEach(b=>{b.classList.toggle('sel',b.dataset.tab==t);if(b.dataset.tab=='cam')b.hidden=!(S&&S.input=='cam')});
+  $('#camSlot').hidden=t!='cam';$('#bw').hidden=t!='board';$('#pad').hidden=t!='pad';if(t!='cam')store(KEY+'.tab',t);drawOv()}
+$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+board.addEventListener('click',e=>{const pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(board.getScreenCTM().inverse()),h=hitAt(q.x,q.y);
+  throwDart(h.n,h.m,h.n?[+q.x.toFixed(1),+q.y.toFixed(1)]:null)});
+$('#keys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')+'<button class="wide" data-n="25">Bull 25</button><button class="miss" data-n="0">Raté</button>';
+$('#keys').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,m=!n?0:n==25?Math.min(mod,2):mod;mod=1;drawMods();throwDart(n,m)});
+function drawMods(){$$('[data-mod]').forEach(b=>b.classList.toggle('sel',+b.dataset.mod==mod))}
+$$('[data-mod]').forEach(b=>b.addEventListener('click',()=>{mod=mod==+b.dataset.mod?1:+b.dataset.mod;drawMods()}));
+$('#miss').addEventListener('click',()=>throwDart(0,0));
+$('#undo').addEventListener('click',undo);
+$('#end').addEventListener('click',endTurn);
+$('#menu').addEventListener('click',()=>{if(timer){clearTimeout(timer);timer=null}hideOv();goHome()});
+function toggleVoice(){voice=!voice;$('#voice').textContent='Voix : '+(voice?'on':'off');$('#voice').setAttribute('aria-pressed',voice);store(KEY+'.v',voice);if(voice)say('Voix activée')}
+$('#voice').addEventListener('click',toggleVoice);
+$('#ov').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
+  if(k=='undo')undo();else if(k=='next')nextLeg();else if(k=='rematch'){C=JSON.parse(JSON.stringify(S.cfg));newGame(C);Cam.rebase();Cam.marks=[];hideOv();save();render()}else if(k=='home'){hideOv();goHome()}});
+document.addEventListener('keydown',e=>{if(view!='play'||e.target.tagName=='INPUT')return;if(e.key=='Backspace'||(e.key=='z'&&(e.ctrlKey||e.metaKey))){e.preventDefault();undo()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&Cam.on)Cam.awake()});
+new ResizeObserver(drawOv).observe($('#camBox'));
+
+/* ---------- démarrage ---------- */
+window.__oche={Cam,CAL,img2board,board2img};
+drawBoard();
+const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
+const sc=load(KEY+'.c');if(sc)C={...C,...sc};
+const cal=load('oche.cal2');if(cal)Object.assign(CAL,cal);
+$('#sens').value=CAL.th;$('#sensV').textContent=CAL.th;
+if(load(KEY+'.v')){voice=true;$('#voice').textContent='Voix : on';$('#voice').setAttribute('aria-pressed','true')}
+if(!CAL.H)computeCal();else{CAL.Hi=hinv(CAL.H);calcPose()}Cam.setStatus('off');goHome();
+}
+</script>
+</body>
+</html>
