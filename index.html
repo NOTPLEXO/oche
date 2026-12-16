@@ -2,215 +2,253 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0f5530">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1512">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Oche">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Oche — fléchettes</title>
-<meta name="claude:search" content="Application de fléchettes façon Autodarts ou OpenDarts : un lobby pour choisir X01, Cricket ou Tour du monde, régler entrée, sortie et manches, puis compter les points. La caméra du téléphone posé sur un trépied détecte où la fléchette s'est plantée et compte automatiquement, après une calibration en quatre points. Saisie manuelle possible sur une cible interactive ou un pavé.">
+<meta name="claude:search" content="Application de fléchettes sombre et colorée, façon appli de scoring pro : grandes tuiles pour choisir X01, Cricket ou Tour du monde, joueurs en avatars, score géant en panneaux de couleur, saisie sur cible, pavé ou caméra. La caméra du téléphone détecte où la fléchette s'est plantée après une calibration automatique de la cible. Animations pour les 180, les bust et les victoires.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f1eee7,#0c130f);--ink:light-dark(#141815,#f0ece2);--card:light-dark(#fff,#16201a);--line:light-dark(#d6d1c4,#2b3b31);--mute:light-dark(#5b625c,#9aa69d);--red:#d7262c;--grn:#1d9a52;--felt:#0f5530}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+:root{color-scheme:dark;--bg:#0f1512;--bg2:#17201b;--card:#1c2621;--card2:#25312b;--track:#111814;--line:#2d3a33;--ink:#fff;--mute:#9aa8a0;--coral:#ff5a36;--orange:#ff9a2a;--purple:#9d5cf0;--teal:#20b8a6;--green:#2bd07f;--red:#ff3d3d;--grn:#2bd07f;--felt:#0f1512;--D:Anton,"Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--grn);outline-offset:2px}
-button:disabled{opacity:.4;cursor:default}
-.pri{background:var(--grn);border-color:var(--grn);color:#fff;font-weight:600}
-.in{max-width:1240px;margin:auto;padding-inline:16px}
+html{background:var(--bg)}
+body{margin:0;min-height:100dvh;background:radial-gradient(120% 60% at 50% -10%,#22302a 0,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;cursor:pointer;min-height:46px;border-radius:999px;border:0;background:var(--card2);padding:0 18px;font-weight:600;transition:transform .12s,filter .12s,background .15s}
+button:active{transform:scale(.96)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default;transform:none}
+.pri{background:var(--green);color:#06210f}
+.in{max-width:1100px;margin:auto;padding-inline:16px}
 .scroll{overflow-x:auto}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{flex:1 0 auto}
-.seg button.sel,.mods button.sel,.tabs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.D{font-family:var(--D);font-weight:400;text-transform:uppercase;letter-spacing:.3px;line-height:.95}
+.seg{display:flex;background:var(--track);border-radius:22px;padding:5px;gap:4px}
+.seg button{flex:1;min-height:52px;border-radius:18px;background:transparent;color:#cfd8d2;padding:0 8px}
+.seg button.sel{background:var(--card2);color:#fff;box-shadow:0 4px 14px rgb(0 0 0/.35)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.note{font-size:14px;color:var(--mute);margin:8px 0}
-h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.note{font-size:14px;color:var(--mute);margin:10px 2px}
+h2,h3{margin:0}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{background:var(--felt);color:#fff}
-header .in{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:10px}
-header h1{margin:0 auto 0 0;font:700 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px}
-header h1 small{font:500 13px Inter,sans-serif;opacity:.75;margin-inline-start:8px;letter-spacing:0}
-header button{background:transparent;border-color:rgb(255 255 255/.35);color:#fff}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgb(0 0 0/.35);color:#fff;white-space:nowrap}
-.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#888}
-.pill.ready::before{background:#3ddc84}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:#ff7a1a}.pill.dart::before{background:#fff}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg),rgb(15 21 18/.85));backdrop-filter:blur(8px);padding-top:env(safe-area-inset-top)}
+header .in{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px;min-height:64px}
+header h1{margin:0;text-align:center;font:400 clamp(26px,7vw,40px)/1 var(--D);text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 svg{width:.95em;height:.95em;flex:none}
+.ibtn{width:48px;height:48px;min-height:48px;padding:0;display:grid;place-items:center;background:transparent;border-radius:50%}
+.ibtn[aria-pressed=true]{color:var(--orange)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;background:#000;color:#fff;white-space:nowrap}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#777}
+.pill.ready::before{background:var(--green)}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:var(--orange)}.pill.dart::before{background:#fff}
+#hdrPill{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 58px)}
 </style>
 <header><div class="in">
-  <h1>Oche<small>compteur de fléchettes</small></h1>
+  <div><button class="ibtn" id="menu" hidden aria-label="Retour"><svg class="ic" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l-4 4 4 4M10 12h10"/></svg></button></div>
+  <h1 id="htitle"></h1>
+  <button class="ibtn" id="voice" aria-pressed="false" aria-label="Voix"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="vwave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
   <span class="pill" id="hdrPill" hidden></span>
-  <button id="voice" aria-pressed="false">Voix : off</button>
-  <button id="menu" hidden>Menu</button>
 </div></header>
 
 <!-- ============ LOBBY ============ -->
 <style>
-.band{background:var(--felt);color:#fff;padding:6px 0 26px}
-.band h2{font-size:clamp(36px,6vw,52px);margin:8px 0 16px}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-@media(max-width:640px){.tiles{grid-template-columns:minmax(0,1fr)}}
-.tile{display:flex;align-items:center;gap:14px;text-align:start;padding:16px;min-height:110px;border-radius:18px;border:2px solid rgb(255 255 255/.18);background:rgb(0 0 0/.22);color:#fff}
-.tile.sel{background:#fff;color:#111;border-color:#fff}
-.tile.sel .ico{color:var(--red)}
-.tile .ico{flex:none;width:68px;height:68px;color:#fff}
-.tile b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif}
-.tile span{font-size:14px;opacity:.8}
-.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;padding-block:18px 32px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
-.box h3{font-size:26px;margin-bottom:10px}
-.opt{margin-bottom:12px}
-.opt>label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
-.pl{display:flex;gap:6px;margin-bottom:6px}
-.pl input{flex:1;font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.go{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
-.go button{min-height:58px;font-size:18px;padding-inline:26px}
-.camstate{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
-.camstate .pill{background:var(--ink);color:var(--bg)}
+.home{display:grid;gap:14px;padding-block:6px 120px}
+.hello{font:400 clamp(30px,8vw,44px)/1 var(--D);text-transform:uppercase;margin:6px 2px 2px}
+.hello span{color:var(--orange)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;text-align:start;padding:18px;min-height:190px;border-radius:26px;color:#fff;overflow:hidden;border:3px solid transparent;transition:transform .15s,border-color .15s,box-shadow .15s}
+.tile b{font:400 clamp(28px,7.6vw,52px)/.9 var(--D);text-transform:uppercase;display:block;max-width:calc(100% - 56px)}
+.tile span{font-size:14px;line-height:1.3;opacity:.92;max-width:85%}
+.tile .ico{position:absolute;right:12px;top:14px;width:42px;height:42px;opacity:.95}
+.tile.x01{background:linear-gradient(160deg,#ff6a45,#e5482a)}
+.tile.cricket{background:linear-gradient(160deg,#ffab45,#f08a1a);color:#1a1208}
+.tile.world{grid-column:1/-1;min-height:150px;background:linear-gradient(160deg,#a96cf5,#8348dc)}
+.tile.sel{border-color:#fff;box-shadow:0 10px 30px rgb(0 0 0/.45);transform:translateY(-2px)}
+.tile.sel::after{content:"✓";position:absolute;right:14px;bottom:12px;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:800}
+.box{background:var(--card);border-radius:26px;padding:18px}
+.box h3{display:flex;align-items:center;gap:12px;font:400 30px/1 var(--D);text-transform:uppercase;margin-bottom:14px}
+.box h3 .cnt{margin-inline-start:auto;font:600 15px Inter,sans-serif;color:var(--mute);text-transform:none}
+.opt{margin-bottom:14px}
+.opt>label{display:block;font-weight:600;font-size:15px;margin:0 2px 8px}
+.avs{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
+.av{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+.av .disc{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:400 28px/1 var(--D);color:#fff;box-shadow:inset 0 -6px 0 rgb(0 0 0/.18)}
+.av input{width:84px;text-align:center;font:600 15px Inter,sans-serif;background:transparent;border:0;border-bottom:1px dashed #44534a;color:#fff;padding:2px 0}
+.av .rm{position:absolute;right:0;top:48px;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;background:#000;color:#fff;font-size:14px;line-height:1}
+.add{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:8px;background:transparent;padding:0;min-height:0;border-radius:0;font-size:13px;color:var(--mute)}
+.add i{width:76px;height:76px;border-radius:50%;border:2px dashed #55665c;display:grid;place-items:center;font:300 40px/1 Inter;color:#fff;font-style:normal}
+.camstate{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.startbar{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%)}
+.startbar .in{display:flex;gap:10px;padding:0}
+.cta{flex:1;min-height:64px;font:700 20px Inter,sans-serif;background:var(--coral);color:#fff;box-shadow:0 10px 28px rgb(255 90 54/.35)}
+.startbar #resume{min-height:64px;background:#000;color:#fff}
 </style>
 <section id="vHome">
-  <div class="band"><div class="in">
-    <h2>Choisis ton jeu</h2>
-    <div class="tiles" id="tiles"></div>
-  </div></div>
   <div class="in home">
-    <div class="box"><h3 id="setTitle">Réglages</h3><div id="settings"></div></div>
-    <div class="box"><h3>Joueurs</h3><div id="plist"></div>
-      <div class="row"><button id="addp">Ajouter un joueur</button><button id="shuf">Mélanger l'ordre</button></div></div>
-    <div class="box"><h3>Comptage</h3>
-      <div class="seg" id="inmode"><button data-v="cam">Caméra automatique</button><button data-v="manual">Manuel</button></div>
-      <div class="camstate"><span class="pill" id="homePill">Caméra coupée</span><button id="toCal">Calibrer la caméra</button></div>
+    <p class="hello">Prêt à <span>dégainer</span> ?</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="box"><h3><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c3 .1 5 1.8 5.5 5"/></svg>Joueurs<span class="cnt" id="pcount"></span><button class="ibtn" id="shuf" aria-label="Mélanger l'ordre"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h3c4 0 5 10 9 10h5M3 17h3c1.6 0 2.7-1.6 3.6-3.6M14.4 9.6C15.3 8 16.4 7 18 7h2M17 4l3 3-3 3M17 14l3 3-3 3"/></svg></button></h3>
+      <div class="avs" id="plist"></div><button id="addp" hidden></button></div>
+    <div class="box"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span id="setTitle">Paramètres</span></h3><div id="settings"></div></div>
+    <div class="box"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>Comptage</h3>
+      <div class="seg" id="inmode"><button data-v="cam">Caméra auto</button><button data-v="manual">Manuel</button></div>
+      <div class="camstate"><span class="pill" id="homePill">Caméra coupée</span><button id="toCal">Calibrer</button></div>
       <p class="note" id="camInfo"></p>
     </div>
-    <div class="go"><button id="resume" hidden>Reprendre la partie</button><button id="start" class="pri">Lancer la partie</button></div>
   </div>
+  <div class="startbar"><div class="in"><button id="resume" hidden>Reprendre</button><button id="start" class="cta">Commencer le jeu</button></div></div>
 </section>
 
 <!-- ============ CALIBRATION ============ -->
 <style>
-.cal{padding-block:16px 32px;display:grid;gap:12px;max-width:820px}
-.cal h2{font-size:38px}
-.step{font-size:17px;font-weight:600;margin:4px 0 0;min-height:52px}
-.cam{position:relative;width:100%;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:16/9}
+.cal{padding-block:8px 32px;display:grid;gap:12px;max-width:820px}
+.step{font-size:17px;font-weight:600;margin:0;min-height:48px}
+.cam{position:relative;width:100%;background:#000;border-radius:22px;overflow:hidden;aspect-ratio:16/9}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .cam canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cam.calib canvas{pointer-events:auto;touch-action:none;cursor:crosshair}
 .cam .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-size:15px}
 .rng{display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}
-.rng input{flex:1;accent-color:var(--grn);min-height:44px}
-.tips{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.rng input{flex:1;accent-color:var(--orange);min-height:44px}
+.tips{background:var(--card);border-radius:20px;padding:14px 18px}
 .tips summary{font-weight:600;cursor:pointer;min-height:28px}
 .tips li{margin:4px 0}
 .calq{font-weight:600;font-size:15px;min-height:22px}
-.calq.good{color:var(--grn)}.calq.bad{color:var(--red)}
+.calq.good{color:var(--green)}.calq.bad{color:var(--red)}
+.go2{display:grid;grid-template-columns:2fr 1fr;gap:8px}.go2 button{min-height:60px;font-size:18px}
+.fix{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute)}.fix span{margin-inline-end:auto}.fix button{min-width:56px;font-size:18px}
 .chk2{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
-.chk2 input{width:22px;height:22px;accent-color:var(--grn);flex:none}
-#calTest.sel{background:var(--ink);color:var(--bg)}
+.chk2 input{width:22px;height:22px;accent-color:var(--orange);flex:none}
+#calManual.sel,#calTest.sel{background:#fff;color:#111}
 </style>
 <section id="vCal" hidden>
   <div class="in cal">
-    <div><h2>Calibrer la caméra</h2><p class="step" id="calStep"></p></div>
+    <p class="step" id="calStep"></p>
     <div id="calSlot"></div>
     <div class="calq" id="calQ"></div>
-    <div class="row">
-      <button id="calBack">Retour</button><button id="calReset">Recommencer</button><button id="calRefine">Affiner au fil près</button>
-      <button id="calTest" aria-pressed="false">Tester la détection</button><button id="calOk" class="pri">Valider</button>
-    </div>
-    <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
-    <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
-    <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition et la balance des blancs (si le téléphone le permet)</label>
-    <details class="tips" open><summary>Pour une précision maximale</summary><ul>
-      <li><b>En biais, près de la cible</b> : sur ton support clipsé à l'anneau LED ou un trépied à 40–80 cm, angle 30–60°. Les fléchettes doivent apparaître comme des traits.</li>
-      <li><b>Objectif principal (1×)</b>, pas l'ultra grand-angle. Règle le zoom (si proposé) pour que la cible remplisse l'image <b>avant</b> de calibrer.</li>
-      <li>Place les 4 points en t'aidant de la loupe, puis l'appli <b>affine toute seule</b> sur des centaines de repères des anneaux et corrige la déformation de l'objectif. Vise une précision affichée sous 1 mm.</li>
-      <li>Lumière forte et constante (ton anneau LED) : pas de soleil direct, pas d'ombres qui bougent. Le téléphone ne doit plus bouger.</li>
-      <li>Cible vide au démarrage. Une fléchette à moins d'1 mm d'un fil est marquée « à vérifier » en orange.</li>
-    </ul></details>
+    <div class="go2"><button id="calOk" class="pri">Valider</button><button id="calAuto">Relancer</button></div>
+    <div class="fix"><span>Numéros décalés ?</span><button id="calRotL" aria-label="Tourner les numéros d'un secteur vers la gauche">↺</button><button id="calRotR" aria-label="Tourner les numéros d'un secteur vers la droite">↻</button><button id="calUndo">Annuler</button></div>
+    <details class="tips"><summary>Plus d'options</summary>
+      <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calBack">Retour au menu</button></div>
+      <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
+      <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
+      <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition (si le téléphone le permet)</label>
+      <ul>
+        <li>Téléphone <b>en biais</b> (30–60°), à 40–80 cm, objectif 1×, cible entière dans l'image.</li>
+        <li>Lumière forte et constante, cible vide. Le téléphone ne doit plus bouger ensuite.</li>
+      </ul>
+    </details>
   </div>
 </section>
 
 <!-- ============ PARTIE ============ -->
 <style>
-.game{padding-block:14px 28px;display:grid;gap:16px}
-@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) minmax(0,520px);align-items:start}}
-.turn{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;color:var(--mute)}
-.turn b{color:var(--ink);font:700 26px/1.05 "Barlow Condensed",sans-serif}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;transition:background .2s}
-.card.on{background:var(--red);border-color:var(--red);color:#fff}
-.card .nm{display:flex;justify-content:space-between;gap:6px;font-weight:600}
-.card .nm span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.legs{font-size:13px;opacity:.8;white-space:nowrap}
-.big{font:700 clamp(52px,10vw,84px)/1 "Barlow Condensed",sans-serif;margin:4px 0}
-.sub{font-size:13px;opacity:.8}
-.tag{display:inline-block;margin-top:6px;font-size:13px;padding:2px 8px;border-radius:99px;background:rgb(0 0 0/.18)}
-.cr{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:center}
-.cr th,.cr td{padding:6px 4px;border-bottom:1px solid var(--line)}
-.cr thead th{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
-.cr tbody th{font:700 22px/1 "Barlow Condensed",sans-serif;width:3.2em}
-.cr th.on{background:var(--red);color:#fff}
-.cr td.on{background:rgb(215 38 44/.12)}
-.cr tr.shut{opacity:.35}
-.cr .pts td,.cr .pts th{font:700 26px/1 "Barlow Condensed",sans-serif;border-bottom:0}
-.cr svg{width:26px;height:26px;vertical-align:middle;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round}
-.visit{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
-.slot{width:58px;height:48px;border-radius:10px;border:1.5px dashed var(--line);display:grid;place-items:center;font:700 22px/1 "Barlow Condensed",sans-serif}
-.slot.f{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}
-.slot.cam{box-shadow:inset 0 -4px 0 var(--grn)}
-.slot.unsure{box-shadow:inset 0 0 0 3px #ff9f1a}
-.tot{margin-inline-start:auto;text-align:end;font:700 44px/1 "Barlow Condensed",sans-serif}
-.tot small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.game{padding-block:4px 120px;display:grid;gap:14px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) minmax(0,480px);align-items:start}}
+.panels{display:flex;border-radius:28px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.pp{position:relative;flex:1 0 50%;scroll-snap-align:start;padding:16px 16px 18px;color:#fff;transition:filter .25s,opacity .25s}
+.panels.n1 .pp{flex-basis:100%}
+.pp.off .who,.pp.off dl,.pp.off .big{opacity:.55}
+.pp.on::after{content:"";position:absolute;left:28%;bottom:-1px;border:12px solid transparent;border-bottom-color:var(--bg);border-top:0}
+.pp .who{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+.pp .who .disc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgb(0 0 0/.22);font:400 20px/1 var(--D)}
+.pp .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pp .who .lg{margin-inline-start:auto}
+.pp .mid{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 4px}
+.pp .big{font:400 clamp(66px,19vw,118px)/.92 var(--D);letter-spacing:-1px}
+.pp .lg{display:flex;align-items:center;gap:8px}
+.pp .lg i{width:10px;height:10px;border-radius:50%;background:#000}
+.pp .lg b{min-width:36px;height:36px;border-radius:10px;background:#111;color:#fff;display:grid;place-items:center;font:700 22px Inter,sans-serif}
+.pp dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-weight:600;font-size:15px}
+.pp dd{margin:0;font:400 22px/1.05 var(--D);text-align:end}
+.pp .tag{display:inline-block;margin-top:8px;font-size:12px;padding:3px 9px;border-radius:99px;background:rgb(0 0 0/.25)}
+.pp.bump .big{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.08)}}
+.turnl{margin:4px 2px 0;font:400 clamp(26px,7.5vw,40px)/1 var(--D);text-transform:uppercase}
+.cr{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:22px;overflow:hidden;text-align:center}
+.cr th,.cr td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.cr thead th{font-weight:700;font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
+.cr tbody th{font:400 28px/1 var(--D);width:3em}
+.cr tr.shut{opacity:.3}
+.cr .pts td,.cr .pts th{font:400 32px/1 var(--D);border-bottom:0}
+.cr td.on{background:rgb(255 255 255/.06)}
+.cr svg{width:28px;height:28px;vertical-align:middle;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round}
+.inbar{display:flex;align-items:center;background:#fff;color:#111;border-radius:999px;padding:6px;gap:4px;box-shadow:0 10px 30px rgb(0 0 0/.35)}
+.visit{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:center}
+.slot{height:52px;display:grid;place-items:center;font:400 26px/1 var(--D);border-inline-end:1px solid #e3e3e3;color:#111}
+.slot:empty::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid #d0d0d0}
+.slot.cam{color:#0e8a4f}.slot.unsure{color:#d87400}
+.tot{padding:0 10px;font:400 28px/1 var(--D);text-align:center;min-width:58px}
+.tot small{display:block;font:600 10px Inter,sans-serif;color:#777;text-transform:uppercase}
 .visit.bust .tot{color:var(--red)}
-.hint{min-height:28px;margin:8px 2px 0;font:700 20px/1.2 "Barlow Condensed",sans-serif;color:var(--grn)}
-.tabs{display:flex;gap:6px;margin:8px 0}
-.tabs button{flex:1}
-.bw{max-width:520px;margin:auto}
-#board{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none}
-#board .seg{stroke:rgb(190 190 190/.45);stroke-width:.8}
-#board .num{font:700 21px "Barlow Condensed",sans-serif;fill:#f2f2f2;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.inbar #undo{width:50px;padding:0;background:transparent;color:#111;min-height:52px}
+.inbar #end{min-height:58px;padding:0 22px;background:var(--green);color:#06210f;font-size:17px;font-weight:700}
+.hint{min-height:28px;margin:10px 4px 0;font:400 24px/1.1 var(--D);text-transform:uppercase;color:var(--green);letter-spacing:.3px}
+.bw{max-width:480px;margin:auto}
+#board{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 14px 30px rgb(0 0 0/.5))}
+#board .seg{stroke:rgb(190 190 190/.35);stroke-width:.8}
+#board .num{font:400 22px var(--D);fill:#f2f2f2;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 #board .hit{fill:#ffd400;stroke:#111;stroke-width:2.5;animation:pop .25s ease-out}
 @keyframes pop{from{r:14}}
-.pad{display:grid;gap:8px}
-.mods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.keys button{font:700 22px "Barlow Condensed",sans-serif;padding:0;min-height:52px}
-.keys .wide{grid-column:span 2}.keys .miss{grid-column:span 3}
-.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.ctl button{min-height:54px;font-weight:600}
-.ctl .end{background:var(--grn);border-color:var(--grn);color:#fff}
+.pad{display:grid;gap:10px}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--track);padding:5px;border-radius:22px}
+.mods button{background:transparent;min-height:48px;border-radius:18px}
+.mods button.sel{background:var(--orange);color:#1a1208}
+.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-radius:20px;overflow:hidden;background:var(--line);gap:1px}
+.keys button{font:400 30px var(--D);padding:0;min-height:62px;border-radius:0;background:var(--bg2)}
+.keys button:active{background:var(--card2)}
+.keys .wide{grid-column:span 5;font:400 24px var(--D)}.keys .miss{grid-column:span 3;font:700 17px Inter,sans-serif}
+.ctlrow{display:flex;justify-content:center;margin-top:12px}
+#miss{min-height:58px;min-width:220px;background:transparent;border:2px solid #7d8cff;color:#a9b2ff;font-size:19px}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:4px;background:#000;padding:6px;border-radius:999px;box-shadow:0 12px 34px rgb(0 0 0/.55)}
+.dock button{min-width:84px;min-height:54px;background:transparent;color:#cfd8d2;border-radius:999px;display:grid;place-items:center}
+.dock button.sel{background:var(--coral);color:#fff}
+.dock .ic{width:28px;height:28px}
+#camSlot{margin-bottom:4px}
+/* effets */
+.fx{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none}
+.fx b{font:400 clamp(90px,34vw,220px)/1 var(--D);color:#fff;text-shadow:0 8px 40px rgb(0 0 0/.6);animation:fxin 1.15s cubic-bezier(.2,1.4,.4,1) forwards}
+.fx.max b{color:var(--orange);font-size:clamp(120px,42vw,300px)}
+.fx.hot b{color:var(--coral)}
+.fx.bust b{color:var(--red);animation:shake .9s both}
+@keyframes fxin{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.08);opacity:1}75%{transform:scale(1);opacity:1}100%{transform:scale(1.25);opacity:0}}
+@keyframes shake{0%{opacity:0;transform:scale(1.4)}15%{opacity:1;transform:scale(1)}25%,45%,65%{transform:translateX(-14px)}35%,55%{transform:translateX(14px)}80%{opacity:1;transform:none}100%{opacity:0}}
+.conf{position:fixed;top:-20px;width:10px;height:16px;z-index:21;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 </style>
 <section id="vPlay" hidden>
 <main class="in game">
   <section>
-    <div class="turn"><span>Au tour de <b id="who"></b></span><span id="legno"></span></div>
     <div id="scores"></div>
+    <h2 class="turnl" id="turnl">C'est au tour de <span id="who"></span> !</h2>
+    <span id="legno" hidden></span>
   </section>
   <section>
-    <div class="visit" id="visit"></div>
+    <div class="inbar"><div class="visit" id="visit"></div><button id="undo" aria-label="Annuler la dernière fléchette"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button id="end">Valider</button></div>
     <div class="hint" id="hint"></div>
-    <div class="tabs" role="group" aria-label="Affichage">
-      <button data-tab="cam">Caméra</button><button data-tab="board">Cible</button><button data-tab="pad">Pavé</button>
-    </div>
     <div id="camSlot"></div>
     <div class="bw" id="bw"><svg id="board" viewBox="-200 -200 400 400" aria-label="Cible interactive"></svg></div>
     <div class="pad" id="pad">
       <div class="mods"><button data-mod="2">Double</button><button data-mod="3">Triple</button></div>
       <div class="keys" id="keys"></div>
     </div>
-    <div class="ctl"><button id="miss">Raté</button><button id="undo">Annuler</button><button id="end" class="end">Fin du tour</button></div>
+    <div class="ctlrow"><button id="miss">Manqué</button></div>
     <p class="note" id="playNote"></p>
   </section>
 </main>
+<nav class="dock" aria-label="Affichage">
+  <button data-tab="cam" aria-label="Caméra"><svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></svg></button>
+  <button data-tab="board" aria-label="Cible"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
+  <button data-tab="pad" aria-label="Pavé"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="19" cy="5" r="1.8"/><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/><circle cx="5" cy="19" r="1.8"/><circle cx="12" cy="19" r="1.8"/><circle cx="19" cy="19" r="1.8"/></g></svg></button>
+</nav>
 </section>
 
 <div id="store" hidden>
@@ -218,12 +256,16 @@ header button{background:transparent;border-color:rgb(255 255 255/.35);color:#ff
 </div>
 
 <style>
-.sheet{position:fixed;inset:0;background:rgb(0 0 0/.6);display:grid;place-items:center;padding:16px;z-index:10}
-.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:20px;width:min(560px,100%);max-height:92vh;overflow:auto}
-.win{font:700 40px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px}
-.st{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}
-.st th,.st td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.7);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:10}
+.panel{background:var(--card);color:var(--ink);border-radius:28px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto;animation:up .35s cubic-bezier(.2,1.2,.4,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.win{font:400 clamp(44px,12vw,64px)/.95 var(--D);text-transform:uppercase;margin:0 0 6px}
+.win span{color:var(--orange)}
+.st{width:100%;border-collapse:collapse;font-size:14px;margin:14px 0}
+.st th,.st td{padding:8px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
 .st th:first-child,.st td:first-child{text-align:start}
+.st td{font:400 20px var(--D)}.st td:first-child{font:600 15px Inter,sans-serif}
+.panel .row button{flex:1;min-height:56px}
 </style>
 <div class="sheet" id="ov" hidden><div class="panel" id="ovc" role="dialog"></div></div>
 
@@ -247,15 +289,16 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const load=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 
 /* ---------- jeux ---------- */
-const LEGS={k:'legs',l:'Manches pour gagner',v:[['1','1'],['2','2'],['3','3'],['5','5']]};
+const PAL=['#ff5a36','#ff9a2a','#9d5cf0','#20b8a6','#3b82f6','#e84a8a','#e0b020','#5bbf3a'],ini=n=>{const w=n.trim().split(/\s+/).filter(Boolean);return w.length?(w.length>1?w[0][0]+w[1][0]:w[0].slice(0,2)).toUpperCase():'?'};
+const LEGS={k:'legs',l:'Premier à … manches',v:[['1','1'],['2','2'],['3','3'],['5','5']]};
 const IO=[['straight','Simple'],['double','Double'],['master','Master']];
 const GAMES={
-  x01:{name:'X01',desc:'301, 501, 701 : descends pile à zéro.',ico:'<svg viewBox="0 0 68 68"><text x="34" y="44" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="34" fill="currentColor">501</text><circle cx="34" cy="34" r="31" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+  x01:{name:'X01',desc:'301, 501, 701… Descends pile à zéro.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="13"/><circle cx="32" cy="32" r="3" fill="currentColor"/></svg>',
     opts:[{k:'start',l:'Score de départ',v:[['301','301'],['501','501'],['701','701'],['901','901']]},{k:'in',l:'Entrée',v:IO},{k:'out',l:'Sortie',v:IO},LEGS]},
-  cricket:{name:'Cricket',desc:'Ferme 15 à 20 et le bull avant les autres.',ico:'<svg viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M8 22L22 8"/><path d="M27 22l14-14M27 8l14 14"/><circle cx="55" cy="15" r="9"/><path d="M50 20l10-10M50 10l10 10"/><path d="M8 40h52M8 54h52" stroke-width="3" opacity=".5"/></svg>',
+  cricket:{name:'Cricket',desc:'Ferme tes numéros, marque des points.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="32" cy="32" r="26"/><path d="M14 14l36 36M50 14 14 50"/></svg>',
     opts:[{k:'cmode',l:'Mode',v:[['std','Standard'],['nopts','Sans points']]},LEGS]},
-  world:{name:'Tour du monde',desc:'Touche 1 à 20 puis le bull, dans l\'ordre.',ico:'<svg viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M34 6a28 28 0 1 1-26 18"/><path d="M8 13v11h11"/><text x="34" y="42" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="22" fill="currentColor" stroke="none">1→20</text></svg>',
-    opts:[{k:'wvar',l:'Cases valides',v:[['any','Toutes'],['double','Doubles'],['triple','Triples']]},{k:'skip',l:'Un double ou un triple fait sauter des numéros',v:[['0','Non'],['1','Oui']]},LEGS]}
+  world:{name:'Tour du monde',desc:'De 1 à 20 puis le bull, dans l\'ordre. Le premier au bout gagne.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="32" cy="32" r="26"/><path d="M32 16v16l11 8"/></svg>',
+    opts:[{k:'wvar',l:'Cases valides',v:[['any','Toutes'],['double','Doubles'],['triple','Triples']]},{k:'skip',l:'Doubles et triples font sauter des numéros',v:[['0','Non'],['1','Oui']]},LEGS]}
 };
 
 /* ---------- cible ---------- */
@@ -345,7 +388,9 @@ function throwDart(n,m,xy,src,unsure){
 function endVisit(kind){
   const t=visitTotal(),p=cp();
   if(kind=='ok'&&S.mode=='x01'){if(t>p.best)p.best=t;if(t==180)p.n180++}
+  if(S.mode=='x01')p.last=kind=='bust'?'Bust':t;
   S.pending={kind};
+  if(kind=='bust'){fx('Bust','bust');try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}}else if(S.mode=='x01'&&t==180){fx('180','max');confetti(120)}else if(S.mode=='x01'&&t>=100)fx(t,'hot');else if(S.mode=='x01'&&t>0)fx(t);
   say(kind=='bust'?'Bust':S.mode=='x01'?(t==180?'Cent quatre-vingts !':String(t)):'');
   save();render();
   if(camMode())Cam.setStatus('wait');else timer=setTimeout(nextPlayer,kind=='bust'?1200:850);
@@ -359,7 +404,7 @@ function nextPlayer(){
 }
 function legWon(p){
   if(S.mode=='x01'){const vt=S.vStart;if(vt>p.best)p.best=vt;if(vt==180)p.n180++;if(vt>p.co)p.co=vt}
-  p.legs++;S.pending={kind:'leg'};
+  p.legs++;p.last=S.mode=='x01'?S.vStart:p.last;S.pending={kind:'leg'};fx(S.mode=='x01'?'Checkout':'Gagné','max');confetti(S.legs>=S.legsTo?160:90);
   if(p.legs>=S.legsTo)S.done=true;
   say(S.done?'Victoire, '+p.name:'Manche pour '+p.name);
   save();render();showResult();
@@ -383,26 +428,28 @@ const MK=['','<svg viewBox="0 0 24 24"><path d="M6 18L18 6"/></svg>','<svg viewB
 function render(){
   if(!S)return;const p=cp();
   $('#who').textContent=p.name;
-  const desc=S.mode=='x01'?`${S.start} · ${({straight:'simple',double:'double',master:'master'})[S.out]} out`:GAMES[S.mode].name;
+  const desc=S.mode=='x01'?`${S.start} ${({straight:'',double:'double out',master:'master out'})[S.out]}`.trim():GAMES[S.mode].name;
   $('#legno').textContent=desc+(S.legsTo>1?` · manche ${S.leg}`:'');
   const el=$('#scores');
   if(S.mode=='cricket'){
     const on=i=>i==S.cur?' class="on"':'';
-    el.innerHTML='<div class="scroll"><table class="cr"><thead><tr><th></th>'+S.players.map((q,i)=>`<th${on(i)}>${esc(q.name)}${S.legsTo>1?' · '+q.legs:''}</th>`).join('')+'</tr></thead><tbody>'+
+    el.innerHTML='<div class="scroll"><table class="cr"><thead><tr><th></th>'+S.players.map((q,i)=>`<th style="background:${PAL[i%PAL.length]};${i==S.cur?'':'filter:brightness(.75)'}">${esc(q.name)}${S.legsTo>1?' · '+q.legs:''}</th>`).join('')+'</tr></thead><tbody>'+
       CR.map(t=>`<tr${S.players.every(q=>q.marks[t]>=3)?' class="shut"':''}><th>${t==25?'Bull':t}</th>`+S.players.map((q,i)=>`<td${on(i)}>${MK[Math.min(q.marks[t],3)]}</td>`).join('')+'</tr>').join('')+
       (S.cmode=='std'?'<tr class="pts"><th>Pts</th>'+S.players.map((q,i)=>`<td${on(i)}>${q.cpts}</td>`).join('')+'</tr>':'')+'</tbody></table></div>';
   }else{
-    el.innerHTML='<div class="cards">'+S.players.map((q,i)=>{
-      const t=SEQ[q.ti],big=S.mode=='world'?(t==25?'Bull':t):q.score;
-      const sub=S.mode=='world'?`Cible · ${q.darts} fléchettes`:`Moy. ${avg(q)} · ${q.darts} fl.`;
-      const legs=S.legsTo>1?`<span class="legs">${q.legs} / ${S.legsTo}</span>`:'';
-      const din=S.mode=='x01'&&!q.opened?`<span class="tag">${S.in=='double'?'Double':'Double ou triple'} pour entrer</span>`:'';
-      return `<div class="card${i==S.cur?' on':''}"><div class="nm"><span>${esc(q.name)}</span>${legs}</div><div class="big">${big}</div><div class="sub">${sub}</div>${din}</div>`}).join('')+'</div>';
+    el.innerHTML=`<div class="panels n${Math.min(S.players.length,2)}">`+S.players.map((q,i)=>{
+      const t=SEQ[q.ti],big=S.mode=='world'?(t==25?'Bull':t):q.score,col=PAL[i%PAL.length],dark=col=='#ff9a2a'||col=='#e0b020';
+      const rows=S.mode=='world'?[['Précision',q.darts?Math.round(q.hits/q.darts*100)+'%':'–'],['Fléchettes',q.darts]]:[['Moyenne',avg(q)],['Dernier tour',q.last??'–'],['Fléchettes',q.darts]];
+      const din=S.mode=='x01'&&!q.opened?`<span class="tag">${S.in=='double'?'Double':'Double/triple'} pour entrer</span>`:'';
+      return `<div class="pp ${i==S.cur?'on':'off'}" style="background:${col};${dark?'color:#1a1208':''}"><div class="who"><span class="disc">${esc(ini(q.name))}</span><span>${esc(q.name)}</span><span class="lg">${i==S.cur?'<i></i>':''}${S.legsTo>1?`<b>${q.legs}</b>`:''}</span></div><div class="mid"><span class="big">${big}</span></div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${din}</div>`}).join('')+'</div>';
+    const on=el.querySelector('.pp.on');if(on&&S.players.length>2)on.scrollIntoView({block:'nearest',inline:'nearest'});
   }
+  $('#turnl').style.color=PAL[S.cur%PAL.length];
+  $('#htitle').textContent=desc+(S.legsTo>1?` · first to ${S.legsTo}`:'');
   const v=S.visit,bust=S.pending&&S.pending.kind=='bust',t=visitTotal();
   const unit=S.mode=='cricket'?'marques':S.mode=='world'?'touchés':'ce tour';
   $('#visit').className='visit'+(bust?' bust':'');
-  $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${v[i]?' f':''}${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'score inchangé':unit}</small></div>`;
+  $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'inchangé':unit}</small></div>`;
   let h='';
   if(S.pending&&S.pending.kind!='leg'&&camMode())h='Retire tes fléchettes';
   else if(!S.pending&&!S.done){
@@ -416,7 +463,7 @@ function render(){
   $('#undo').disabled=!hist.length;
   $('#miss').disabled=!!(S.pending||S.done);
   $('#end').disabled=!!S.done||!!(S.pending&&S.pending.kind=='leg');
-  $('#end').textContent=S.pending&&S.pending.kind!='leg'?'Joueur suivant':'Fin du tour';
+  $('#end').textContent=S.pending&&S.pending.kind!='leg'?'Suivant':'Valider';
   $('#playNote').textContent=S.input=='cam'?'Détection caméra active : une fléchette mal lue ? Annuler, puis tape la bonne case sur la Cible ou le Pavé.':'Anneaux double et triple élargis pour viser au doigt. Le Pavé est plus précis.';
 }
 function statsTable(){
@@ -426,13 +473,15 @@ function statsTable(){
 }
 function showResult(){
   const p=cp();
-  $('#ovc').innerHTML=(S.done?`<p class="win">${esc(p.name)} gagne la partie</p>`:`<p class="win">Manche pour ${esc(p.name)}</p><p>${p.legs} / ${S.legsTo} manches gagnées</p>`)+statsTable()+
-    `<div class="row"><button data-act="undo">Annuler la fléchette</button>`+(S.done?`<button data-act="home">Menu</button><button class="pri" data-act="rematch">Revanche</button>`:`<button class="pri" data-act="next">Manche suivante</button>`)+'</div>';
+  $('#ovc').innerHTML=(S.done?`<p class="win">Victoire<br><span>${esc(p.name)}</span></p>`:`<p class="win">Manche pour<br><span>${esc(p.name)}</span></p><p>${p.legs} / ${S.legsTo} manches gagnées</p>`)+statsTable()+
+    `<div class="row"><button data-act="undo">Annuler</button>`+(S.done?`<button data-act="home">Menu</button><button class="cta" data-act="rematch">Revanche</button>`:`<button class="cta" data-act="next">Manche suivante</button>`)+'</div>';
   $('#ov').hidden=false;
 }
 const hideOv=()=>{$('#ov').hidden=true};
 function say(t,queue){if(!voice||!t)return;try{if(!queue)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.1;speechSynthesis.speak(u)}catch(e){}}
 function save(){store(KEY,{S,hist:hist.slice(-300),C})}
+function fx(t,cls){const d=document.createElement('div');d.className='fx '+(cls||'');d.innerHTML=`<b>${t}</b>`;document.body.appendChild(d);setTimeout(()=>d.remove(),1300)}
+function confetti(n){const cols=PAL;for(let i=0;i<(n||90);i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=cols[i%cols.length];c.style.animationDuration=(1.6+Math.random()*1.6)+'s';c.style.animationDelay=Math.random()*.4+'s';c.style.borderRadius=Math.random()<.5?'50%':'2px';document.body.appendChild(c);setTimeout(()=>c.remove(),3800)}}
 
 /* ---------- géométrie : homographie + distorsion + pose ---------- */
 function solve(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
@@ -498,6 +547,9 @@ function edgeAt(img,ang,r,span,tan){ // frontière de couleur : le long d'un ray
   const y0=resp[bi-1],y2=resp[bi+1],den=y0-2*bv+y2,dl=den<0?Math.max(-.5,Math.min(.5,.5*(y0-y2)/den)):0;
   const b=pos(s0+(bi+dl)*step),q=board2img(b[0],b[1]);return[q[0]*CAL.vw,q[1]*CAL.vh];
 }
+function icpB(p,r,ang){ // cible du point trouvé : même direction, rayon exact (anneau) ou même rayon, angle exact (limite de secteur)
+  const b=img2board(p[0]/CAL.vw,p[1]/CAL.vh),R=Math.hypot(b[0],b[1])||1;
+  return ang==null?[b[0]*r/R,b[1]*r/R]:[R*Math.sin(ang),-R*Math.cos(ang)]}
 function fitModel(pairs){ // homographie + distorsion radiale, avec rejet des points aberrants
   const evalK=(k,P)=>{const H=fitH(P.map(q=>q.b),P.map(q=>undistK(q.p,k)));let e=0;
     const res=P.map(q=>{const r=distK(hap(H,q.b[0],q.b[1]),k),d=Math.hypot(r[0]-q.p[0],r[1]-q.p[1]);e+=d*d;return d});return{e,H,res,k}};
@@ -517,9 +569,9 @@ async function refineCal(){
   const save={H:CAL.H,Hi:CAL.Hi,k:CAL.k};
   for(let it=0;it<4;it++){
     const pairs=[],span=it?2.2:3.5;
-    for(let i=0;i<72;i++){const a=i*5*D;for(const r of[99,107,162,170]){const p=edgeAt(img,a,r,span);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
-    for(let i=0;i<20;i++){const a=(i*18-9)*D;for(const r of[35,60,85,103,125,145,166]){const p=edgeAt(img,a,r,span,1);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
-    for(let i=0;i<24;i++){const a=(i*15+7)*D;for(const r of[6.35,15.9]){const p=edgeAt(img,a,r,Math.min(span,2),0);if(p)pairs.push({b:[r*Math.sin(a),-r*Math.cos(a)],p})}}
+    for(let i=0;i<72;i++){const a=i*5*D;for(const r of[99,107,162,170]){const p=edgeAt(img,a,r,span);if(p)pairs.push({b:icpB(p,r),p})}}
+    for(let i=0;i<20;i++){const a=(i*18-9)*D;for(const r of[35,60,85,103,125,145,166]){const p=edgeAt(img,a,r,span,1);if(p)pairs.push({b:icpB(p,null,a),p})}}
+    for(let i=0;i<24;i++){const a=(i*15+7)*D;for(const r of[6.35,15.9]){const p=edgeAt(img,a,r,Math.min(span,2),0);if(p)pairs.push({b:icpB(p,r),p})}}
     if(pairs.length<30)break;
     fit=fitModel(pairs);CAL.H=fit.H;CAL.k=fit.k;CAL.Hi=hinv(CAL.H);if(window.__ochedbg)window.__ochedbg.pairs=pairs;
   }
@@ -714,7 +766,7 @@ function drawOv(){
     ORDER.forEach((n,i)=>{const[u,v]=board2img(...P(188,i*18));x.fillText(n,u*w,v*h)});
   }
   if(Cam.line&&(Cam.test||view=='play')){const[a,b]=Cam.line;x.strokeStyle='#00e5ff';x.lineWidth=2;x.beginPath();x.moveTo(a[0]*w,a[1]*h);x.lineTo(b[0]*w,b[1]*h);x.stroke()}
-  if(view=='cal'){x.lineWidth=2.5;CAL.pts.forEach((p,i)=>{x.strokeStyle='#ffd400';x.beginPath();x.arc(p[0]*w,p[1]*h,13,0,7);x.stroke();x.fillStyle='#ffd400';x.font='700 15px Inter,sans-serif';x.fillText(i+1,p[0]*w,p[1]*h-24)})}
+  if(view=='cal'&&calMode=='manual'){x.lineWidth=2.5;CAL.pts.forEach((p,i)=>{x.strokeStyle='#ffd400';x.beginPath();x.arc(p[0]*w,p[1]*h,13,0,7);x.stroke();x.fillStyle='#ffd400';x.font='700 15px Inter,sans-serif';x.fillText(i+1,p[0]*w,p[1]*h-24)})}
   for(const p of Cam.marks){const X=p[0]*w,Y=p[1]*h;x.strokeStyle='#111';x.lineWidth=3;x.beginPath();x.moveTo(X-9,Y);x.lineTo(X+9,Y);x.moveTo(X,Y-9);x.lineTo(X,Y+9);x.stroke();x.strokeStyle='#ffd400';x.lineWidth=1.5;x.stroke()}
   if(view=='cal'&&drag>=0&&Cam.on&&CAL.pts[drag]){ // loupe x4 au-dessus du doigt
     const p=CAL.pts[drag],Rl=58,Z=4,X=p[0]*w,Y=p[1]*h,lx=Math.min(w-Rl-4,Math.max(Rl+4,X)),ly=Y-Rl-36>Rl?Y-Rl-36:Y+Rl+36;
@@ -726,22 +778,98 @@ function drawOv(){
 }
 
 /* ---------- calibration ---------- */
-let drag=-1;
+let drag=-1,calMode='auto',calHist=[],calBusy=false;
+const calSnap=()=>JSON.stringify({pts:CAL.pts,H:CAL.H,k:CAL.k,err:CAL.err,n:CAL.n,mode:calMode});
+function pushCal(){calHist.push(calSnap());if(calHist.length>40)calHist.shift();$('#calUndo').disabled=false}
+function applyCal(o){CAL.pts=o.pts;CAL.H=o.H;CAL.k=o.k;CAL.err=o.err;CAL.n=o.n;calMode=o.mode||'auto';CAL.Hi=CAL.H?hinv(CAL.H):null;calcPose();Cam.buildMask();saveCal();calText();drawOv()}
+function calUndo(){if(calBusy||!calHist.length)return;applyCal(JSON.parse(calHist.pop()));$('#calUndo').disabled=!calHist.length}
 function calText(){
   if(Cam.test)return;
-  $('#calStep').textContent=!Cam.on?'Autorise la caméra pour commencer.':CAL.pts.length<4?`Point ${CAL.pts.length+1} / 4 : pose le doigt puis glisse sur ${CALTXT[CAL.pts.length]} en t'aidant de la loupe.`:'Les cercles blancs doivent coller aux fils. Glisse un point jaune si besoin (l\'affinage se relance), puis Valider.';
-  showCalQ();
+  const t=!Cam.on?'Autorise la caméra pour commencer.'
+    :calBusy?'Recherche de la cible…'
+    :calMode=='manual'?(CAL.pts.length<4?`Point ${CAL.pts.length+1} / 4 : pose le doigt puis glisse sur ${CALTXT[CAL.pts.length]} (loupe). « Annuler » retire le dernier point.`:'Les cercles blancs doivent coller aux fils. Glisse un point jaune si besoin, puis Valider.')
+    :!CAL.H?'Cadre toute la cible, vide et éclairée : la détection est automatique.'
+    :'Cible détectée. Si les numéros jaunes sont sur les bons secteurs, touche Valider.';
+  $('#calStep').textContent=t;showCalQ();
+  $('#calRotL').disabled=$('#calRotR').disabled=!CAL.H||calBusy;$('#calUndo').disabled=!calHist.length||calBusy;$('#calAuto').disabled=calBusy||!Cam.on;$('#calOk').disabled=!CAL.H||calBusy;$('#calAuto').textContent=CAL.H?'Relancer':'Détecter';
+  $('#calManual').classList.toggle('sel',calMode=='manual');
 }
+
+/* détection automatique : anneaux rouges/verts -> ellipse -> orientation par l'alternance des couleurs -> affinage */
+function hueClass(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx<40||(mx-mn)<45||(mx-mn)/mx<.42)return 0;
+  if(r==mx&&r-g>45&&r-b>30)return 1;if(g==mx&&g-r>25)return 2;return 0}
+function ellipseFrom(q){const[a,b,c,d,e]=q,det=4*a*c-b*b;if(!(det>0))return null;
+  const x0=(b*e-2*c*d)/det,y0=(b*d-2*a*e)/det,f=(d*x0+e*y0)/2-1,tr=a+c,df=Math.sqrt((a-c)**2+b*b),l1=(tr+df)/2,l2=(tr-df)/2;
+  if(!(l1>0&&l2>0&&f<0))return null;const th=.5*Math.atan2(b,a-c),r1=Math.sqrt(-f/l1),r2=Math.sqrt(-f/l2),co=Math.cos(th),si=Math.sin(th);
+  return{c:[x0,y0],E:[co*r1,-si*r2,si*r1,co*r2]}}
+function conicFit(P){const N=Array.from({length:5},()=>new Array(5).fill(0)),v=new Array(5).fill(0);
+  for(const[x,y]of P){const r=[x*x,x*y,y*y,x,y];for(let i=0;i<5;i++){v[i]+=r[i];for(let j=0;j<5;j++)N[i][j]+=r[i]*r[j]}}return solve(N,v)}
+function fitEllipse(P){ // RANSAC + moindres carrés
+  let mx=0,my=0;for(const p of P){mx+=p[0];my+=p[1]}mx/=P.length;my/=P.length;let sc=0;for(const p of P)sc+=Math.hypot(p[0]-mx,p[1]-my);sc/=P.length;
+  const Q=P.map(p=>[(p[0]-mx)/sc,(p[1]-my)/sc]);
+  const inl=el=>{const[e0,e1,e2,e3]=el.E,dt=e0*e3-e1*e2,rm=Math.sqrt(Math.abs(dt))*sc;return Q.filter(([x,y])=>{const u=x-el.c[0],w=y-el.c[1],a=(e3*u-e1*w)/dt,b=(-e2*u+e0*w)/dt;return Math.abs(Math.hypot(a,b)-1)*rm<2.5})};
+  let best=null,bn=0;
+  for(let it=0;it<400;it++){const S=[];while(S.length<5){const p=Q[(Math.random()*Q.length)|0];if(!S.includes(p))S.push(p)}
+    let el;try{el=ellipseFrom(conicFit(S))}catch(e){el=null}if(!el)continue;const n=inl(el).length;if(n>bn){bn=n;best=el}}
+  if(!best||bn<Q.length*.4)return null;
+  for(let k=0;k<2;k++){const I=inl(best);if(I.length<20)break;const el=ellipseFrom(conicFit(I));if(el)best=el}
+  return{c:[mx+best.c[0]*sc,my+best.c[1]*sc],E:best.E.map(v=>v*sc),inl:inl(best).length/Q.length};
+}
+function semanticPairs(img){ // bords des anneaux colorés, sans ambiguïté même si le modèle est approximatif
+  const pairs=[];
+  for(let a=0;a<360;a+=4){const ar=a*D,sn=Math.sin(ar),cs=-Math.cos(ar),runs=[];let st=null,gap=0,last=null;
+    for(let s=45;s<=215;s+=.5){const q=board2img(s*sn,s*cs),c=sampleRGB(img,q[0]*img.width,q[1]*img.height);const on=c&&hueClass(c[0],c[1],c[2])>0;
+      if(on){if(st==null)st=s;last=s;gap=0}else if(st!=null&&++gap>2){runs.push([st-.25,last+.25]);st=null}}
+    if(st!=null)runs.push([st-.25,last+.25]);
+    const R=runs.filter(r=>r[1]-r[0]>=3&&r[1]-r[0]<=20);if(R.length<2)continue;
+    const dbl=R[R.length-1],tre=R[R.length-2];if(dbl[0]-tre[1]<25)continue;
+    for(const[r,s]of[[99,tre[0]],[107,tre[1]],[162,dbl[0]],[170,dbl[1]]]){const q=board2img(s*sn,s*cs);pairs.push({b:[r*sn,r*cs],p:[q[0]*CAL.vw,q[1]*CAL.vh]})}}
+  return pairs;
+}
+async function autoDetect(){
+  if(!Cam.on||calBusy)return;pushCal();calBusy=true;calMode='auto';Cam.test=false;calText();
+  const q=$('#calQ');q.className='calq';q.textContent='';await new Promise(r=>setTimeout(r,60));
+  const fail=m=>{calBusy=false;const o=JSON.parse(calHist.pop());applyCal(o);q.className='calq bad';q.textContent=m};
+  try{
+    const img=Cam.grabRGB(),W=img.width,Hh=img.height,d=img.data,st=Math.max(1,Math.round(W/480)),w=(W/st)|0,h=(Hh/st)|0,col=new Uint8Array(w*h),xs=[],ys=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((y*st)*W+x*st)*4,c=hueClass(d[i],d[i+1],d[i+2]);if(c){col[y*w+x]=1;xs.push(x);ys.push(y)}}
+    if(xs.length<150)return fail('Cible introuvable : il faut voir les anneaux rouges et verts. Rapproche/éclaire la cible, ou « Placer à la main ».');
+    const med=a=>a.sort((p,q)=>p-q)[a.length>>1],cx=med(xs),cy=med(ys),P=[];
+    for(let a=0;a<360;a+=1.5){const dx=Math.cos(a*D),dy=Math.sin(a*D);let last=null,run=0;
+      for(let t=2;;t++){const x=Math.round(cx+dx*t),y=Math.round(cy+dy*t);if(x<0||y<0||x>=w||y>=h)break;if(col[y*w+x]){if(++run>=2)last=[x+.5,y+.5]}else run=0}
+      if(last)P.push(last)}
+    const el=P.length>=30&&fitEllipse(P);
+    if(!el)return fail('Je ne trouve pas le contour de la cible. Cadre-la entièrement, ou « Placer à la main ».');
+    const kx=st*CAL.vw/W,ky=st*CAL.vh/Hh,C=[el.c[0]*kx,el.c[1]*ky],E=[el.E[0]*kx,el.E[1]*kx,el.E[2]*ky,el.E[3]*ky];
+    const model=psi=>{const c=Math.cos(psi*D),s=Math.sin(psi*D),A=[(E[0]*c+E[1]*s)/170,(-E[0]*s+E[1]*c)/170,(E[2]*c+E[3]*s)/170,(-E[2]*s+E[3]*c)/170];return[A[0],A[1],C[0],A[2],A[3],C[1],0,0,1]};
+    const score=psi=>{const M=model(psi);let sum=0;for(let a=0;a<360;a+=2){const ar=a*D,p=hap(M,166*Math.sin(ar),-166*Math.cos(ar)),c=sampleRGB(img,p[0]/CAL.vw*W,p[1]/CAL.vh*Hh);
+      if(!c)continue;const k=hueClass(c[0],c[1],c[2]);if(k){const i=Math.floor(((a+9)%360)/18);sum+=(i%2?-1:1)*(k==1?1:-1)}}return sum};
+    let bp=0,bs=-1e9;for(let p=0;p<36;p+=1){const v=score(p);if(v>bs){bs=v;bp=p}}
+    for(const stp of[.5,.25])for(const p of[bp-stp,bp+stp]){const v=score(p);if(v>bs){bs=v;bp=p}}
+    if(bs<20)return fail('Je vois une forme ronde mais pas l\'alternance rouge/vert des doubles. Plus de lumière, ou « Placer à la main ».');
+    let best=null,by=1e9;for(let k=0;k<10;k++){const psi=bp+36*k,M=model(psi),t=hap(M,0,-170);if(t[1]<by){by=t[1];best=M}}
+    CAL.k=0;CAL.H=best;CAL.Hi=hinv(best);const DB=window.__ochedbg;if(DB)DB.cal=[['ellipse',board2img(0,0),bp,bs,el.inl]];
+    for(let it=0;it<45;it++){const pr=semanticPairs(img);if(pr.length<24)break;
+      let H=fitH(pr.map(p=>p.b),pr.map(p=>p.p));const res=pr.map(p=>{const r=hap(H,p.b[0],p.b[1]);return Math.hypot(r[0]-p.p[0],r[1]-p.p[1])}),m=[...res].sort((a,b)=>a-b)[res.length>>1];
+      const keep=pr.filter((p,i)=>res[i]<=Math.max(2,3*m));if(keep.length>=24)H=fitH(keep.map(p=>p.b),keep.map(p=>p.p));const o0=board2img(0,0);CAL.H=H;CAL.Hi=hinv(H);const o1=board2img(0,0);if(DB)DB.cal.push(['sem'+it,o1,pr.length]);if(Math.hypot((o1[0]-o0[0])*CAL.vw,(o1[1]-o0[1])*CAL.vh)<.1)break}
+    CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();
+    calBusy=false;await refineCal();calText();
+  }catch(e){fail('La détection a échoué ('+e.message+'). Réessaie ou « Placer à la main ».')}
+}
+function rotateCal(dir){if(!CAL.H||calBusy)return;pushCal();const a=dir*18*D,c=Math.cos(a),s=Math.sin(a);
+  CAL.H=mul3(CAL.H,[c,-s,0,s,c,0,0,0,1]);CAL.Hi=hinv(CAL.H);CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();saveCal();drawOv();refineCal().then(calText)}
+
 function evPos(e){const r=$('#ovl').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
 $('#ovl').addEventListener('pointerdown',e=>{
-  if(view!='cal'||!Cam.on)return;const[px,py,r]=evPos(e);
+  if(view!='cal'||!Cam.on||calMode!='manual'||calBusy)return;const[px,py,r]=evPos(e);
   drag=CAL.pts.findIndex(p=>Math.hypot((p[0]-px)*r.width,(p[1]-py)*r.height)<30);
+  pushCal();
   if(drag<0&&CAL.pts.length<4){CAL.pts.push([px,py]);drag=CAL.pts.length-1}
-  if(drag>=0)$('#ovl').setPointerCapture(e.pointerId);computeCal();calText();drawOv();
+  if(drag>=0)$('#ovl').setPointerCapture(e.pointerId);else calHist.pop();computeCal();calText();drawOv();
 });
 $('#ovl').addEventListener('pointermove',e=>{if(drag<0)return;const[px,py]=evPos(e);CAL.pts[drag]=[Math.min(1,Math.max(0,px)),Math.min(1,Math.max(0,py))];
   if(CAL.pts.length==4){CAL.k=0;CAL.H=fitH(CALREF,CAL.pts.map(p=>[p[0]*CAL.vw,p[1]*CAL.vh]));CAL.Hi=hinv(CAL.H)}drawOv()});
-$('#ovl').addEventListener('pointerup',()=>{if(drag<0)return;drag=-1;computeCal();saveCal();calText();drawOv();if(CAL.pts.length==4)refineCal()});
+$('#ovl').addEventListener('pointerup',()=>{if(drag<0)return;drag=-1;computeCal();saveCal();calText();drawOv();if(CAL.pts.length==4)refineCal().then(calText)});
 async function ensureCam(){
   if(Cam.on)return true;
   try{await Cam.start();return true}catch(e){
@@ -751,41 +879,46 @@ async function ensureCam(){
 }
 let calBack='home';
 async function openCal(back){
-  calBack=back||'home';show('cal');$('#calSlot').appendChild($('#camBox'));$('#camBox').classList.add('calib');
-  calText();await ensureCam();calText();drawOv();
+  calBack=back||'home';show('cal');$('#calSlot').appendChild($('#camBox'));$('#camBox').classList.add('calib');calHist=[];
+  calText();const ok=await ensureCam();calText();drawOv();
+  if(ok&&!CAL.H)setTimeout(autoDetect,900);
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
-$('#calReset').addEventListener('click',()=>{CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();saveCal();calText();drawOv()});
-$('#calRefine').addEventListener('click',refineCal);
-$('#calTest').addEventListener('click',()=>{Cam.test=!Cam.test;$('#calTest').setAttribute('aria-pressed',Cam.test);$('#calTest').classList.toggle('sel',Cam.test);Cam.marks=[];Cam.blob=Cam.line=null;Cam.rebase();
+$('#calAuto').addEventListener('click',autoDetect);
+$('#calRotL').addEventListener('click',()=>rotateCal(-1));
+$('#calRotR').addEventListener('click',()=>rotateCal(1));
+$('#calUndo').addEventListener('click',calUndo);
+$('#calManual').addEventListener('click',()=>{if(calBusy)return;pushCal();calMode='manual';Cam.test=false;CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();saveCal();calText();drawOv()});
+$('#calTest').addEventListener('click',()=>{if(!CAL.H)return;Cam.test=!Cam.test;$('#calTest').setAttribute('aria-pressed',Cam.test);$('#calTest').classList.toggle('sel',Cam.test);Cam.marks=[];Cam.blob=Cam.line=null;Cam.rebase();
   $('#calStep').textContent=Cam.test?'Test : plante une fléchette, l\'appli annonce la case lue (trait bleu = axe vu, croix = pointe). Retire-la pour recommencer.':'';calText()});
 function leaveCal(){Cam.test=false;$('#calTest').classList.remove('sel');Cam.marks=[];Cam.blob=Cam.line=null;$('#camBox').classList.remove('calib');saveCal()}
 $('#calBack').addEventListener('click',()=>{leaveCal();goHome()});
-$('#calOk').addEventListener('click',()=>{if(CAL.pts.length<4){$('#calStep').textContent='Place les 4 points avant de valider.';return}
+$('#calOk').addEventListener('click',()=>{if(!CAL.H){$('#calStep').textContent='Détecte la cible (ou place les 4 points) avant de valider.';return}
   leaveCal();if(Cam.on&&$('#lockExp').checked)Cam.lock(true);if(calBack=='start')startGame();else goHome()});
 $('#sens').addEventListener('input',e=>{CAL.th=+e.target.value;$('#sensV').textContent=e.target.value;saveCal()});
 $('#zoom').addEventListener('input',async e=>{const v=+e.target.value;$('#zoomV').textContent=fr(v,1)+'×';CAL.zoom=v;
   try{await Cam.track.applyConstraints({advanced:[{zoom:v}]})}catch(err){}
-  if(CAL.pts.length){CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();$('#calStep').textContent='Zoom modifié : replace les 4 points.'}saveCal();drawOv()});
+  if(CAL.H){pushCal();CAL.pts=[];CAL.err=null;CAL.k=0;computeCal();$('#calStep').textContent='Zoom modifié : relance « Détecter la cible ».'}saveCal();drawOv()});
 $('#lockExp').addEventListener('change',e=>{if(Cam.on)Cam.lock(e.target.checked)});
 
 /* ---------- lobby ---------- */
 function drawHome(){
-  $('#tiles').innerHTML=Object.entries(GAMES).map(([k,g])=>`<button class="tile${C.game==k?' sel':''}" data-g="${k}"><span class="ico">${g.ico}</span><span><b>${g.name}</b><span>${g.desc}</span></span></button>`).join('');
-  const g=GAMES[C.game];$('#setTitle').textContent='Réglages '+g.name;
+  $('#tiles').innerHTML=Object.entries(GAMES).map(([k,g])=>`<button class="tile ${k}${C.game==k?' sel':''}" data-g="${k}">${g.ico}<b>${g.name}</b><span>${g.desc}</span></button>`).join('');
+  const g=GAMES[C.game];$('#setTitle').textContent='Paramètres '+g.name;
   $('#settings').innerHTML=g.opts.map(o=>`<div class="opt"><label>${o.l}</label><div class="seg" data-k="${o.k}">${o.v.map(([v,l])=>`<button data-v="${v}" class="${C[o.k]==v?'sel':''}">${l}</button>`).join('')}</div></div>`).join('');
-  $('#plist').innerHTML=C.names.map((n,i)=>`<div class="pl"><input data-i="${i}" value="${esc(n)}" maxlength="20" aria-label="Joueur ${i+1}">${C.names.length>1?`<button data-rm="${i}" aria-label="Retirer">✕</button>`:''}</div>`).join('');
-  $('#addp').hidden=C.names.length>=8;
+  $('#plist').innerHTML=C.names.map((n,i)=>`<div class="av"><span class="disc" style="background:${PAL[i%PAL.length]}">${esc(ini(n))}</span>${C.names.length>1?`<button class="rm" data-rm="${i}" aria-label="Retirer ${esc(n)}">✕</button>`:''}<input data-i="${i}" value="${esc(n)}" maxlength="16" aria-label="Nom du joueur ${i+1}"></div>`).join('')+(C.names.length<8?'<button class="add" data-add="1"><i>+</i>Ajouter</button>':'');
+  $('#pcount').textContent=C.names.length+' / 8';
   $$('#inmode button').forEach(b=>b.classList.toggle('sel',b.dataset.v==C.input));
-  $('#camInfo').textContent=inFrame()?'Ici, dans Claude, la caméra est bloquée : la détection marche quand tu ouvres l\'appli depuis son propre lien en HTTPS. Le comptage manuel marche partout.':C.input=='cam'?(CAL.pts.length==4?'Calibration enregistrée. Si tu as bougé le téléphone, recalibre.':'Calibre la caméra avant la première partie.'):'Tu entres les fléchettes sur une cible ou un pavé.';
+  $('#toCal').hidden=C.input!='cam';$('#homePill').hidden=C.input!='cam';
+  $('#camInfo').textContent=inFrame()?'Ici, dans Claude, la caméra est bloquée : ouvre l\'appli depuis son lien https. Le comptage manuel marche partout.':C.input=='cam'?(CAL.pts.length==4?'Calibration enregistrée. Si tu as bougé le téléphone, recalibre.':'La calibration se lance au premier départ : cadre la cible, c\'est automatique.'):'Tu tapes tes fléchettes sur une cible ou un pavé.';
   $('#resume').hidden=!(S&&!S.done&&(S.visit.length||S.players.some(p=>p.darts)));
 }
 const inFrame=()=>{try{return window.self!==window.top}catch(e){return true}};
 $('#tiles').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){C.game=b.dataset.g;drawHome();store(KEY+'.c',C)}});
 $('#settings').addEventListener('click',e=>{const b=e.target.closest('button'),g=e.target.closest('.seg');if(b&&g){C[g.dataset.k]=b.dataset.v;drawHome();store(KEY+'.c',C)}});
 $('#inmode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){C.input=b.dataset.v;drawHome();store(KEY+'.c',C)}});
-$('#plist').addEventListener('input',e=>{if(e.target.dataset.i!=null){C.names[+e.target.dataset.i]=e.target.value;store(KEY+'.c',C)}});
-$('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){C.names.splice(+b.dataset.rm,1);drawHome()}});
+$('#plist').addEventListener('input',e=>{if(e.target.dataset.i!=null){const i=+e.target.dataset.i;C.names[i]=e.target.value;e.target.previousElementSibling&&0;const d=e.target.parentNode.querySelector('.disc');if(d)d.textContent=ini(e.target.value);store(KEY+'.c',C)}});
+$('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){C.names.splice(+b.dataset.rm,1);drawHome();return}if(e.target.closest('[data-add]'))$('#addp').click()});
 $('#addp').addEventListener('click',()=>{C.names.push('Joueur '+(C.names.length+1));drawHome();const ins=$$('#plist input');ins[ins.length-1].select()});
 $('#shuf').addEventListener('click',()=>{for(let i=C.names.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[C.names[i],C.names[j]]=[C.names[j],C.names[i]]}drawHome()});
 $('#start').addEventListener('click',startGame);
@@ -807,21 +940,23 @@ function enterPlay(){
 function goHome(){show('home');drawHome()}
 
 /* ---------- vues, onglets, saisie ---------- */
-function show(v){view=v;$('#vHome').hidden=v!='home';$('#vCal').hidden=v!='cal';$('#vPlay').hidden=v!='play';$('#menu').hidden=v!='play';Cam.setStatus(Cam.status);window.scrollTo(0,0)}
+const LOGO='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="7" stroke="#ff5a36"/><path d="M20 2v8M38 20h-8" stroke-linecap="round"/></svg>Oche';
+function show(v){view=v;$('#vHome').hidden=v!='home';$('#vCal').hidden=v!='cal';$('#vPlay').hidden=v!='play';$('#menu').hidden=v=='home';
+  if(v=='home')$('#htitle').innerHTML=LOGO;else if(v=='cal')$('#htitle').textContent='Calibration';Cam.setStatus(Cam.status);window.scrollTo(0,0)}
 function setTab(t){tab=t;$$('[data-tab]').forEach(b=>{b.classList.toggle('sel',b.dataset.tab==t);if(b.dataset.tab=='cam')b.hidden=!(S&&S.input=='cam')});
   $('#camSlot').hidden=t!='cam';$('#bw').hidden=t!='board';$('#pad').hidden=t!='pad';if(t!='cam')store(KEY+'.tab',t);drawOv()}
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 board.addEventListener('click',e=>{const pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(board.getScreenCTM().inverse()),h=hitAt(q.x,q.y);
   throwDart(h.n,h.m,h.n?[+q.x.toFixed(1),+q.y.toFixed(1)]:null)});
-$('#keys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')+'<button class="wide" data-n="25">Bull 25</button><button class="miss" data-n="0">Raté</button>';
+$('#keys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')+'<button class="wide" data-n="25">Bull · 25 / 50 avec Double</button>';
 $('#keys').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,m=!n?0:n==25?Math.min(mod,2):mod;mod=1;drawMods();throwDart(n,m)});
 function drawMods(){$$('[data-mod]').forEach(b=>b.classList.toggle('sel',+b.dataset.mod==mod))}
 $$('[data-mod]').forEach(b=>b.addEventListener('click',()=>{mod=mod==+b.dataset.mod?1:+b.dataset.mod;drawMods()}));
 $('#miss').addEventListener('click',()=>throwDart(0,0));
 $('#undo').addEventListener('click',undo);
 $('#end').addEventListener('click',endTurn);
-$('#menu').addEventListener('click',()=>{if(timer){clearTimeout(timer);timer=null}hideOv();goHome()});
-function toggleVoice(){voice=!voice;$('#voice').textContent='Voix : '+(voice?'on':'off');$('#voice').setAttribute('aria-pressed',voice);store(KEY+'.v',voice);if(voice)say('Voix activée')}
+$('#menu').addEventListener('click',()=>{if(view=='cal'){leaveCal();goHome();return}if(timer){clearTimeout(timer);timer=null}hideOv();goHome()});
+function toggleVoice(){voice=!voice;$('#voice').setAttribute('aria-pressed',voice);$('#vwave').style.opacity=voice?1:.15;store(KEY+'.v',voice);if(voice)say('Voix activée')}
 $('#voice').addEventListener('click',toggleVoice);
 $('#ov').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
   if(k=='undo')undo();else if(k=='next')nextLeg();else if(k=='rematch'){C=JSON.parse(JSON.stringify(S.cfg));newGame(C);Cam.rebase();Cam.marks=[];hideOv();save();render()}else if(k=='home'){hideOv();goHome()}});
@@ -830,13 +965,13 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 new ResizeObserver(drawOv).observe($('#camBox'));
 
 /* ---------- démarrage ---------- */
-window.__oche={Cam,CAL,img2board,board2img};
+window.__oche={Cam,CAL,img2board,board2img,autoDetect};
 drawBoard();
 const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
 const sc=load(KEY+'.c');if(sc)C={...C,...sc};
 const cal=load('oche.cal2');if(cal)Object.assign(CAL,cal);
 $('#sens').value=CAL.th;$('#sensV').textContent=CAL.th;
-if(load(KEY+'.v')){voice=true;$('#voice').textContent='Voix : on';$('#voice').setAttribute('aria-pressed','true')}
+if(load(KEY+'.v')){voice=true;$('#voice').setAttribute('aria-pressed','true')}$('#vwave').style.opacity=voice?1:.15;
 if(!CAL.H)computeCal();else{CAL.Hi=hinv(CAL.H);calcPose()}Cam.setStatus('off');goHome();
 }
 </script>
