@@ -588,17 +588,27 @@ const Mic={on:false,rec:null,muteUntil:0,last:'',
     else{if(this.rec){try{this.rec.abort()}catch(e){}this.rec=null}this.line('',false);$('#micLine').hidden=true}},
   toggle(){if(!SRC){this.line('La reconnaissance vocale n\'est pas dispo sur ce navigateur : ouvre l\'appli dans Safari ou Chrome.',true);return}this.set(!this.on)},
   listen(){
-    if(!this.on||this.rec)return;const r=new SRC();this.rec=r;
-    r.lang='fr-FR';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;
-    r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i],tx=res[0].transcript;
-      if(Date.now()<this.muteUntil)continue;
-      if(!res.isFinal){this.line('« '+esc(tx.trim())+' »');continue}
+    if(!this.on||this.rec)return;let r;try{r=new SRC()}catch(e){this.set(false);this.line('Reconnaissance vocale indisponible ici : ouvre l\'appli dans Safari.',true);return}
+    this.rec=r;const ios=/iP(hone|ad|od)/.test(navigator.userAgent);
+    r.lang='fr-FR';r.continuous=!ios;r.interimResults=true;r.maxAlternatives=3;
+    const used={},cmdDone={};let tm=null,pend=null;
+    const commit=i=>{tm=null;const res=pend&&pend.i==i?pend.res:null;pend=null;if(!res)return;
       let p=null;for(let a=0;a<res.length;a++){const q=parseCall(res[a].transcript);if(q.cmd||q.darts.length){p=q;break}}
-      if(!p){this.line('Pas compris « '+esc(tx.trim())+' » : redis le chiffre');continue}
-      this.apply(p,tx)}};
-    r.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){this.set(false);this.line('Micro refusé : autorise-le dans les réglages du navigateur.',true)}};
-    r.onend=()=>{this.rec=null;if(this.on)setTimeout(()=>this.listen(),200)};
-    try{r.start()}catch(e){this.rec=null}},
+      const tx=res[0].transcript.trim();
+      if(!p){if(tx)this.line('Pas compris « '+esc(tx)+' » : redis le chiffre');return}
+      if(p.cmd){if(!cmdDone[i]){cmdDone[i]=1;this.apply(p,tx)}return}
+      const k=used[i]||0;if(p.darts.length>k){used[i]=p.darts.length;this.apply({darts:p.darts.slice(k)},tx)}};
+    r.onresult=e=>{if(Date.now()<this.muteUntil)return;
+      const i=e.results.length-1,res=e.results[i];if(!res)return;
+      this.line('« '+esc(res[0].transcript.trim())+' »');
+      pend={i,res:Array.from(res,x=>({transcript:x.transcript}))};
+      clearTimeout(tm);if(res.isFinal)commit(i);else tm=setTimeout(()=>commit(i),850)}; // iOS ne marque pas toujours la fin de phrase
+    r.onerror=e=>{const er=e.error||'';
+      if(er=='not-allowed'||er=='service-not-allowed'){this.set(false);this.line(navigator.standalone||matchMedia('(display-mode: standalone)').matches?'iOS bloque la dictée dans l\'appli installée : ouvre notplexo.github.io/oche dans Safari pour jouer à la voix.':'Micro refusé : autorise le micro pour ce site dans les réglages de Safari, puis touche le micro.',true)}
+      else if(er=='network')this.line('Dictée indisponible sans internet.',true);
+      else if(er&&er!='no-speech'&&er!='aborted')this.line('Micro : erreur « '+esc(er)+' »',true)};
+    r.onend=()=>{if(tm&&pend){clearTimeout(tm);commit(pend.i)}this.rec=null;if(this.on)setTimeout(()=>this.listen(),150)};
+    try{r.start()}catch(e){this.rec=null;this.line('Touche le micro pour relancer l\'écoute.',true);this.on=false;$('#mic').setAttribute('aria-pressed',false)}},
   apply(p,tx){
     if(view!='play'||!S||S.done)return;
     if(p.cmd=='undo'){undo();this.line('Annulé · redis la fléchette');return}
@@ -933,6 +943,14 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     for(let y=0;y<H;y++){const yy=y+iy;if(yy<0||yy>=H-1){for(let x=0;x<W;x++)o[y*W+x]=a[y*W+x];continue}
       for(let x=0;x<W;x++){const xx=x+ix,i=y*W+x;if(xx<0||xx>=W-1){o[i]=a[i];continue}const j=yy*W+xx;o[i]=a[j]*w00+a[j+1]*w10+a[j+W]*w01+a[j+W+1]*w11+.5}}
     return o},
+  shadowTest(fCur,fPrev,gn){ // vrai si le changement en (X,Y) n'est qu'une ombre : même texture, juste plus sombre
+    const fw=fCur.w,fh=fCur.h,A=fCur.g,B=fPrev.g,cox=Math.round(fCur.ox||0),coy=Math.round(fCur.oy||0),pox=Math.round(fPrev.ox||0),poy=Math.round(fPrev.oy||0),R=3;
+    return(X,Y)=>{X=Math.round(X);Y=Math.round(Y);if(X-R+Math.min(cox,pox)<0||Y-R+Math.min(coy,poy)<0||X+R+Math.max(cox,pox)>=fw||Y+R+Math.max(coy,poy)>=fh)return false;
+      let sa=0,sb=0,saa=0,sbb=0,sab=0,n=0;
+      for(let dy=-R;dy<=R;dy++){const ra=(Y+dy+coy)*fw+X+cox,rb=(Y+dy+poy)*fw+X+pox;for(let dx=-R;dx<=R;dx++){const a=A[ra+dx],b=B[rb+dx]*gn;sa+=a;sb+=b;saa+=a*a;sbb+=b*b;sab+=a*b;n++}}
+      const ma=sa/n,mb=sb/n,va=saa/n-ma*ma,vb=sbb/n-mb*mb,cv=sab/n-ma*mb;
+      if(vb<20||ma>mb*.88)return false;const cr=cv/Math.sqrt(Math.max(1e-6,va*vb)),sl=cv/vb;
+      return cr>.38&&sl>.12&&sl<1.1}},
   grab(src){ // basse résolution, niveaux de gris, flou 3x3 contre le bruit
     const W=this.W,H=this.H;this.cx.drawImage(src||vid,0,0,W,H);const d=this.cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H),o=new Uint8Array(W*H);
     for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
@@ -960,11 +978,11 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     else if(++this.idle>45){this.idle=0;this.refresh(g);if(this.n==0&&(this.status=='ready'||this.status=='big')&&!(S&&S.visit&&S.visit.length)&&Date.now()-(this.lastMv||0)>8000&&Date.now()-lastTrack>12000)trackCal(false)}
     drawOv();
   },
-  diff(a,b,comps){
+  diff(a,b,comps,filt){
     const W=this.W,H=this.H,m=this.mask,th=CAL.th,n=a.length,bin=new Uint8Array(n),gn=this.gain(a,b);let total=0;
     for(let i=W+1;i<n-W-1;i++){if(!m[i])continue;const v=a[i];let ok=false;
       for(const j of[i,i-1,i+1,i-W,i+W,i-W-1,i-W+1,i+W-1,i+W+1]){const e=v-b[j]*gn;if(e<=th&&e>=-th){ok=true;break}}
-      if(!ok){bin[i]=1;total++}} // tolérant à un décalage d'un pixel (tremblement, interpolation)
+      if(!ok&&!(filt&&filt(i))){bin[i]=1;total++}} // tolérant à un décalage d'un pixel (tremblement, interpolation)
     if(!comps)return{total};
     const cl=new Uint8Array(n);
     for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!bin[i])continue;
@@ -1002,7 +1020,8 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
       // les fléchettes ont disparu : leurs pixels ont retrouvé l'aspect « cible vide »
       if(de.big.length<minA*1.5||(back>=.8&&de.big.length<Math.max(minA*3,this.dCount*.45)))return takeout();
       if(full){this.base=g;this.fBase=fCur;this.setStatus('pull');return}} // main ou fléchettes en cours de retrait : rien n'est compté
-    const d=this.diff(g,this.base,true),fPrev=this.fBase;
+    const fPrev=this.fBase,W=this.W,shT=fPrev&&fPrev.g?this.shadowTest(fCur,fPrev,this.gain(g,this.base)):null,kx=fCur.w/W,ky=fCur.h/this.H;
+    const d=this.diff(g,this.base,true,shT?(i=>shT(((i%W)+.5)*kx,(((i/W)|0)+.5)*ky)):null); // les ombres des fléchettes ne comptent pas
     this.base=g;this.fBase=fCur;
     if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),area:d.big.length,total:d.total,minA,maxA,old:d.old,sh:this.sh.slice()});
     if(d.big.length<minA){this.setStatus(S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready');return}
@@ -1037,23 +1056,34 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     const lx=sx/c,ly=sy/c;
     // affinage en pleine résolution : on suit la pointe le long de l'axe jusqu'à sa fin
     const fw=fCur.w,fh=fCur.h,kx=fw/W,ky=fh/H;let ux=-sign*ax*kx,uy=-sign*ay*ky;const ul=Math.hypot(ux,uy);ux/=ul;uy/=ul;
-    const px=-uy,py=ux,x0=(lx+.5)*kx-ux*8,y0=(ly+.5)*ky-uy*8;
+    // on part de l'empennage et on descend le long de la fléchette : la pointe est là où la fléchette s'arrête (une ombre portée commence souvent pile à la pointe)
+    const sx0=mx+ax*fe,sy0=my+ay*fe,x0=(sx0+.5)*kx,y0=(sy0+.5)*ky,Lw=Math.abs(t1-t0)*kx+80;
+    const Lexp=dl>3?dl*(fw/W)*145/60:Lw,Lmax=Math.max(Lw,Lexp*1.4),gapMax=Math.max(45,Lexp*.55); // longueur attendue d'une fléchette à cet endroit
     const cox=fCur.ox||0,coy=fCur.oy||0,pox=fPrev.ox||0,poy=fPrev.oy||0,bil=(G,X,Y)=>{X-=.5;Y-=.5;const x0=Math.floor(X),y0=Math.floor(Y);if(x0<0||y0<0||x0>=fw-1||y0>=fh-1)return-1;const fx=X-x0,fy=Y-y0,i=y0*fw+x0;return(G[i]*(1-fx)+G[i+1]*fx)*(1-fy)+(G[i+fw]*(1-fx)+G[i+fw+1]*fx)*fy};
-    let gn=1;const R0=60;for(let it=0;it<2;it++){let ga=0,gb=0;for(let y=(y0|0)-R0;y<(y0|0)+R0;y+=2)for(let x=(x0|0)-R0;x<(x0|0)+R0;x+=2){const a=bil(fCur.g,x+cox,y+coy),b=bil(fPrev.g,x+pox,y+poy);if(a>=0&&b>=0&&Math.abs(a-b*gn)<12){ga+=a;gb+=b}}if(gb)gn=Math.min(1.4,Math.max(.7,ga/gb))}
-    const thr=CAL.th*.55;
-    let last=null,gap=0,lat=0,pk=0;const prof=[];
+    let gn=1;const R0=60,gx0=(lx+.5)*kx,gy0=(ly+.5)*ky;for(let it=0;it<2;it++){let ga=0,gb=0;for(let y=(gy0|0)-R0;y<(gy0|0)+R0;y+=2)for(let x=(gx0|0)-R0;x<(gx0|0)+R0;x+=2){const a=bil(fCur.g,x+cox,y+coy),b=bil(fPrev.g,x+pox,y+poy);if(a>=0&&b>=0&&Math.abs(a-b*gn)<12){ga+=a;gb+=b}}if(gb)gn=Math.min(1.4,Math.max(.7,ga/gb))}
+    const thr=CAL.th*.55,shW=this.shadowTest(fCur,fPrev,gn);
     const at=(X,Y)=>{const a=bil(fCur.g,X+cox,Y+coy),b=bil(fPrev.g,X+pox,Y+poy);return a<0||b<0?0:Math.abs(a-b*gn)};
-    for(let s=0;s<70;s+=.5){
+    { // direction de la fléchette : on balaie ±30° depuis l'empennage et on garde le rayon qui suit le plus de « fléchette » (hors ombres)
+      const a0=Math.atan2(uy,ux),R=Math.min(Lmax,Lexp*1.1+20);let best=-1,ba=a0;
+      for(let da=-.52;da<=.521;da+=.026){const c=Math.cos(a0+da),sn=Math.sin(a0+da),qx=-sn,qy=c;let sc=0;
+        for(let s2=6;s2<R;s2+=2){let bv=0,bx=0,by=0;for(let o=-1.5;o<=1.5;o+=1.5){const X=x0+c*s2+qx*o,Y=y0+sn*s2+qy*o,v=at(X,Y);if(v>bv){bv=v;bx=X;by=Y}}
+          if(bv>thr*2&&!shW(bx,by))sc+=Math.min(bv,80)}
+        if(sc>best){best=sc;ba=a0+da}}
+      ux=Math.cos(ba);uy=Math.sin(ba)}
+    const px=-uy,py=ux;let last=null,lat=0,pk=0,runS=0,runN=0,runD=0;const prof=[];
+    // axe affiné : on recale l'axe sur les pixels « fléchette » (hors ombre) avant de marcher
+    for(let s=0;s<Lmax;s+=1){
       const cx=x0+ux*s+px*lat,cy=y0+uy*s+py*lat;let bv=0,bo=0;
-      for(let o=-2;o<=2;o+=.5){const v=at(cx+px*o,cy+py*o);if(v>bv){bv=v;bo=o}}
-      prof.push([s,bv,cx+px*bo,cy+py*bo]);
-      if(bv>pk)pk=bv;
-      if(bv>Math.max(thr,pk*.28)){last=prof.length-1;gap=0;lat+=Math.max(-.3,Math.min(.3,bo*.3))}
-      else if(++gap>8)break;
+      for(let o=-5;o<=5;o+=.5){const v=at(cx+px*o,cy+py*o);if(v>bv){bv=v;bo=o}}
+      let st='N';
+      if(bv>Math.max(thr,pk*.22)){if(shW(cx+px*bo,cy+py*bo)){st='S';bv=0}else{st='D';if(bv>pk)pk=bv}}else bv=0;
+      prof.push([s,bv,cx+px*bo,cy+py*bo,st]);
+      if(st=='D'){runD++;if(runD>=3||last==null||runN<3)last=prof.length-1;runS=0;runN=0;}
+      else{runD=0;runN++;runS=st=='S'?runS+1:0;if(last!=null&&s>Lexp*.6&&(runS>=12||runN>=gapMax||(s>Lexp*.75&&runN>=8)))break}
     }
-    if(window.__ochedbg)window.__ochedbg.prof={cox,coy,pox,poy,prof:prof.map(p=>[p[0],Math.round(p[1]),Math.round(p[2]),Math.round(p[3])]),x0,y0,ux,uy,last,thr,gn,fw};
+    if(window.__ochedbg)window.__ochedbg.prof={cox,coy,pox,poy,prof:prof.map(p=>p[4]).join(''),Lexp,pts:prof.filter((p,k)=>k%6==0).map(p=>[Math.round(p[2]),Math.round(p[3]),Math.round(p[1])]),pk,x0,y0,ux,uy,last,thr,gn,fw};
     if(last!=null){ // bord à mi-hauteur : pointe localisée au sous-pixel, indépendamment du seuil
-      const hits=prof.slice(Math.max(0,last-16),last+1).map(p=>p[1]).sort((a,b)=>a-b),lvl=hits[hits.length>>1]/2;
+      const hits=prof.slice(Math.max(0,last-16),last+1).map(p=>p[1]).filter(v=>v>0).sort((a,b)=>a-b),lvl=(hits[hits.length>>1]||0)/2;
       let j=last;while(j+1<prof.length&&prof[j+1][1]>=lvl)j++;
       const a=prof[j],b=prof[j+1];
       if(b&&a[1]>b[1]){const t=(a[1]-lvl)/(a[1]-b[1]);last=[a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t]}else last=[a[2],a[3]];
