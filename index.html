@@ -49,7 +49,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .ibtn[aria-pressed=true]{color:var(--orange)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;background:#000;color:#fff;white-space:nowrap}
 .pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#777}
-.pill.ready::before{background:var(--green)}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:var(--orange)}.pill.dart::before{background:#fff}.pill.track::before{background:#4da3ff}.pill.tracked::before{background:var(--green)}.pill.lost::before{background:var(--red,#e5484d)}
+.pill.ready::before{background:var(--green)}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:var(--orange)}.pill.dart::before{background:#fff}.pill.track::before,.pill.pull::before{background:#4da3ff}.pill.tracked::before{background:var(--green)}.pill.lost::before{background:var(--red,#e5484d)}
 #hdrPill{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 58px)}
 </style>
 <header><div class="in">
@@ -766,16 +766,19 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     this.settle2(g,fCur)},
   settle2(g,fCur){
     const minA=this.bArea*.001,maxA=this.bArea*.09;
-    if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty);
-      if(de.total<minA){this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.setStatus('ready');onTakeout();return}}
+    const takeout=()=>{this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.setStatus('ready');onTakeout()};
+    const full=this.n>=3||(S&&S.input=='cam'&&S.pending&&S.pending.kind!='leg'); // volée terminée : on attend seulement le retrait
+    if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty,true);
+      if(de.total<minA||de.big.length<minA*1.5)return takeout(); // la cible a retrouvé son aspect vide : fléchettes retirées
+      if(full){this.base=g;this.fBase=fCur;this.setStatus('pull');return}} // main ou fléchettes en cours de retrait : rien n'est compté
     const d=this.diff(g,this.base,true),fPrev=this.fBase;
     this.base=g;this.fBase=fCur;
     if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),area:d.big.length,total:d.total,minA,maxA});
     if(d.big.length<minA){this.setStatus(S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready');return}
-    if(d.big.length>maxA){this.setStatus('big');this.pendTrack=true;return}
+    if(d.big.length>maxA){this.setStatus(this.n>0?'pull':'big');this.pendTrack=true;return}
     if(this.n>0&&this.empty){ // la zone a retrouvé son aspect « cible vide » : c'est une fléchette retirée, pas lancée
       const gn=this.gain(g,this.empty),th=CAL.th;let back=0;for(const i of d.big)if(Math.abs(g[i]-this.empty[i]*gn)<=th)back++;
-      if(back>d.big.length*.7){this.n=Math.max(0,this.n-1);this.setStatus('ready');return}}
+      if(back>d.big.length*.7){this.n=Math.max(0,this.n-1);if(this.n==0)return takeout();this.setStatus('pull');return}}
     const r=this.locate(d.big,fCur,fPrev);
     const[bx,by]=img2board(r.tip[0],r.tip[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=wd<1;
     this.n++;this.marks.push(r.tip);this.blob=d.big;this.line=r.line;
@@ -830,7 +833,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
   },
   setStatus(s,extra){
     this.status=s;
-    const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',track:'Recalage…',tracked:'Cible recalée',lost:'Cible perdue : recalibre',dart:'Fléchette : '+(extra||'')}[s];
+    const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',track:'Recalage…',pull:'Retrait des fléchettes…',tracked:'Cible recalée',lost:'Cible perdue : recalibre',dart:'Fléchette : '+(extra||'')}[s];
     for(const el of[$('#hdrPill'),$('#homePill')]){el.textContent=txt;el.className='pill '+s}
     $('#hdrPill').hidden=!(this.on&&view!='home');
   }
