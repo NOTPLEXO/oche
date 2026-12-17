@@ -49,7 +49,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .ibtn[aria-pressed=true]{color:var(--orange)}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;background:#000;color:#fff;white-space:nowrap}
 .pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#777}
-.pill.ready::before{background:var(--green)}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:var(--orange)}.pill.dart::before{background:#fff}
+.pill.ready::before{background:var(--green)}.pill.move::before{background:#ffd400}.pill.wait::before,.pill.big::before{background:var(--orange)}.pill.dart::before{background:#fff}.pill.track::before{background:#4da3ff}.pill.tracked::before{background:var(--green)}.pill.lost::before{background:var(--red,#e5484d)}
 #hdrPill{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 58px)}
 </style>
 <header><div class="in">
@@ -590,6 +590,68 @@ function showCalQ(){
     (a!=null&&a<20?' — trop de face : mets le téléphone plus en biais.':e>2?' — recommence en plaçant mieux les points.':e<1?' — excellent.':'');
 }
 
+/* ---------- suivi de la cible : recalage automatique si le téléphone bouge ---------- */
+let tracking=false,lastTrack=0;
+function bullCandidates(img){ // repère tout seul le bull : petite tache rouge entourée d'un anneau vert
+  const W=img.width,H=img.height,d=img.data,st=Math.max(1,Math.ceil(Math.max(W,H)/640)),w=(W/st)|0,h=(H/st)|0,col=new Uint8Array(w*h),out=[];
+  const sv=WBK;WBK=calcWB(img);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((y*st)*W+x*st)*4;col[y*w+x]=hsvClass(d[i],d[i+1],d[i+2],.28)}
+  WBK=sv;const seen=new Uint8Array(w*h);
+  for(let s0=0;s0<w*h;s0++){if(col[s0]!=1||seen[s0])continue;const stk=[s0];seen[s0]=1;let n=0,sx=0,sy=0,x0=1e9,x1=-1,y0=1e9,y1=-1;
+    while(stk.length){const i=stk.pop(),x=i%w,y=(i/w)|0;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(const j of[i-1,i+1,i-w,i+w])if(j>=0&&j<w*h&&!seen[j]&&col[j]==1&&Math.abs(j%w-x)<=1){seen[j]=1;stk.push(j)}}
+    if(n<4||n>3000)continue;const bw=x1-x0+1,bh=y1-y0+1;if(n<.35*bw*bh||Math.max(bw,bh)>4*Math.min(bw,bh))continue; // tache compacte
+    const cx=sx/n,cy=sy/n,re=Math.sqrt(n/Math.PI);let gr=0,tot=0;
+    for(let k=0;k<48;k++){const a=k/48*2*Math.PI;for(const f of[1.7,2.1,2.5]){const x=Math.round(cx+Math.cos(a)*re*f*bw/Math.max(bw,bh)*1.2),y=Math.round(cy+Math.sin(a)*re*f*bh/Math.max(bw,bh)*1.2);if(x<0||y<0||x>=w||y>=h)continue;tot++;if(col[y*w+x]==2)gr++}}
+    if(tot&&gr/tot>.3)out.push({c:[(cx+.5)/w,(cy+.5)/h],s:gr/tot})}
+  out.sort((a,b)=>b.s-a.s);return out.slice(0,4).map(o=>o.c);
+}
+function findBoard(img,center){ // détection complète (couleurs rééquilibrées puis brutes)
+  let det=null;
+  for(const wb of[calcWB(img),[1,1,1]]){WBK=wb;
+    for(const sT of[.42,.32,.24,.17]){const r=detectBoard(img,sT,center);if(r&&!r.fail){const sc=r.ratio*10-r.res;if(!det||sc>det.sc){det=r;det.sc=sc;det.wb=wb;det.sT=sT}if(r.ratio>=2&&r.res<3)break}}
+    if(det&&det.ratio>=2&&det.res<3)break}
+  if(det){WBK=det.wb;CST=det.sT}return det;
+}
+function semIter(img,n){for(let it=0;it<n;it++){const pr=semanticPairs(img);if(pr.length<24)return;
+  let H=fitH(pr.map(p=>p.b),pr.map(p=>p.p));const res=pr.map(p=>{const r=hap(H,p.b[0],p.b[1]);return Math.hypot(r[0]-p.p[0],r[1]-p.p[1])}),m=[...res].sort((a,b)=>a-b)[res.length>>1];
+  const keep=pr.filter((p,i)=>res[i]<=Math.max(2,3*m));if(keep.length>=24)H=fitH(keep.map(p=>p.b),keep.map(p=>p.p));
+  const o0=board2img(0,0);CAL.H=H;CAL.Hi=hinv(H);const o1=board2img(0,0);if(Math.hypot((o1[0]-o0[0])*CAL.vw,(o1[1]-o0[1])*CAL.vh)<.1)return}}
+function fitEdges(img,span0){let fit=null;
+  for(let it=0;it<3;it++){const pairs=[],span=it?2.2:span0;
+    for(let i=0;i<72;i++){const a=i*5*D;for(const r of[99,107,162,170]){const p=edgeAt(img,a,r,span);if(p)pairs.push({b:icpB(p,r),p})}}
+    for(let i=0;i<20;i++){const a=(i*18-9)*D;for(const r of[35,60,85,103,125,145,166]){const p=edgeAt(img,a,r,span,1);if(p)pairs.push({b:icpB(p,null,a),p})}}
+    for(let i=0;i<24;i++){const a=(i*15+7)*D;for(const r of[6.35,15.9]){const p=edgeAt(img,a,r,Math.min(span,2),0);if(p)pairs.push({b:icpB(p,r),p})}}
+    if(pairs.length<30)return null;fit=fitModel(pairs);CAL.H=fit.H;CAL.k=fit.k;CAL.Hi=hinv(CAL.H)}
+  let e=0;for(const p of fit.P){const b=img2board(p.p[0]/CAL.vw,p.p[1]/CAL.vh);e+=(b[0]-p.b[0])**2+(b[1]-p.b[1])**2}
+  fit.err=Math.sqrt(e/fit.P.length);return fit}
+function calShiftPx(old){ // déplacement maximal des repères entre deux calages, en pixels
+  const cur={H:CAL.H,Hi:CAL.Hi,k:CAL.k};const A=CALREF.map(([x,y])=>board2img(x,y));Object.assign(CAL,old);const B=CALREF.map(([x,y])=>board2img(x,y));Object.assign(CAL,cur);
+  let m=0;for(let i=0;i<A.length;i++)m=Math.max(m,Math.hypot((A[i][0]-B[i][0])*CAL.vw,(A[i][1]-B[i][1])*CAL.vh));return m}
+async function trackCal(force,onlyIfOff){
+  if(!Cam.on||!CAL.H||tracking||refining||calBusy||(view=='cal'&&!Cam.test))return false;tracking=true;lastTrack=Date.now();
+  const old={H:CAL.H.slice(),Hi:CAL.Hi.slice(),k:CAL.k},oldErr=CAL.err??1,saveWB=WBK.slice(),saveST=CST;
+  const restore=()=>{Object.assign(CAL,old);WBK=saveWB;CST=saveST};
+  try{
+    const img=Cam.grabRGB();
+    if(!force){const c0=checkCal(img);if(c0.ring<.6||c0.plain<.6)force=true;else if(onlyIfOff){restore();return false}} // calage nettement faux : grosse recherche
+    semIter(img,force?20:8);let fit=fitEdges(img,force?5:3.5);if(fit&&(force||calShiftPx(old)>=.6)){const f2=fitEdges(img,2.5);if(f2)fit=f2;const f3=fitEdges(img,2);if(f3)fit=f3}let chk=fit&&checkCal(img);
+    if(force){ // gros déplacement : on la recherche aussi entièrement et on garde le meilleur
+      const c1=fit&&chk.ring>=.6&&chk.plain>=.6?{H:CAL.H,Hi:CAL.Hi,k:CAL.k,fit,chk}:null;
+      restore();const det=findBoard(img);let c2=null;
+      if(det){CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);semIter(img,30);let f=fitEdges(img,3.5);if(f){const f2=fitEdges(img,2.2);if(f2)f=f2}
+        const ck=f&&checkCal(img);if(f&&ck.ring>=.6&&ck.plain>=.6)c2={H:CAL.H,Hi:CAL.Hi,k:CAL.k,fit:f,chk:ck}}
+      const c=c1&&c2?(c2.fit.err<c1.fit.err+.5?c2:c1):c1||c2;
+      if(c){CAL.H=c.H;CAL.Hi=c.Hi;CAL.k=c.k;fit=c.fit;chk=c.chk}else{fit=null}}
+    const mv=fit?calShiftPx(old):0;
+    if(!fit||chk.ring<.6||chk.plain<.6||fit.err>Math.max(2,oldErr*2)){restore();return false}
+    if(mv<.6||(!force&&fit.err>oldErr+.3)){restore();return false} // rien bougé : on garde le calage actuel (et la détection continue normalement) // rien bougé : on garde le calage actuel
+    CAL.err=fit.err;CAL.n=fit.P.length;CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();
+    Cam.realign(old);saveCal();Cam.setStatus('tracked');setTimeout(()=>{if(Cam.status=='tracked')Cam.setStatus('ready')},1800);
+    return true;
+  }catch(e){restore();return false}finally{tracking=false}
+}
+
 /* ---------- moteur caméra ---------- */
 const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:null,base:null,empty:null,fBase:null,mask:null,bArea:0,
   moving:false,stable:0,idle:0,n:0,marks:[],blob:null,line:null,test:false,status:'off',iv:null,wl:null,
@@ -637,6 +699,23 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[u,v]=img2board((x+.5)/W,(y+.5)/H),r=Math.hypot(u,v);if(r<=330){m[y*W+x]=1;if(r<=170)b++}}
     this.mask=m;this.bArea=Math.max(b,1);this.rebase();this.setStatus(this.on?'ready':'off');
   },
+  realign(old){ // nouveau calage : on recale aussi l'image « cible vide » pour garder les fléchettes déjà plantées
+    const W=this.W,H=this.H,N=W*H,bx=new Float32Array(N),by=new Float32Array(N),m=new Uint8Array(N);let b=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,[u,v]=img2board((x+.5)/W,(y+.5)/H);bx[i]=u;by[i]=v;const r=Math.hypot(u,v);if(r<=330){m[i]=1;if(r<=170)b++}}
+    const g=this.grab(),src=this.empty;let dst=null;
+    if(src){dst=new Uint8Array(N);const cur={H:CAL.H,Hi:CAL.Hi,k:CAL.k};Object.assign(CAL,old);
+      for(let i=0;i<N;i++){const[px,py]=board2img(bx[i],by[i]),fx=px*W-.5,fy=py*H-.5,x0=Math.floor(fx),y0=Math.floor(fy);
+        if(x0<0||y0<0||x0>=W-1||y0>=H-1){dst[i]=g[i];continue}const ax=fx-x0,ay=fy-y0,j=y0*W+x0;
+        dst[i]=(src[j]*(1-ax)+src[j+1]*ax)*(1-ay)+(src[j+W]*(1-ax)+src[j+W+1]*ax)*ay}
+      Object.assign(CAL,cur)}
+    this.mask=m;this.bArea=Math.max(b,1);this.prev=this.base=g;this.empty=this.n>0?dst:g;this.fBase=this.grabFull();this.moving=false;this.stable=0;
+  },
+  shifted(a,b){ // la caméra a-t-elle bougé ? (toute l'image décalée, et non une fléchette ajoutée)
+    const W=this.W,H=this.H,m=this.mask,R=12,gn=this.gain(a,b);let s0=0,best=1e18,bd=null;
+    const th=CAL.th,sad=(dx,dy)=>{let s=0,n=0;for(let y=R;y<H-R;y+=3)for(let x=R;x<W-R;x+=3){const i=y*W+x;if(!m[i])continue;if(Math.abs(a[i]-b[i+dy*W+dx]*gn)>th)s++;n++}return n?s/n:0};
+    s0=sad(0,0);if(s0<.03)return false;for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){if(!dx&&!dy)continue;const v=sad(dx,dy);if(v<best){best=v;bd=[dx,dy]}}
+    for(const[ex,ey]of[[1,0],[-1,0],[0,1],[0,-1]]){const dx=bd[0]+ex,dy=bd[1]+ey;if(!dx&&!dy)continue;const v=sad(dx,dy);if(v<best){best=v;bd=[dx,dy]}}
+    return best<s0*.65},
   grab(){ // basse résolution, niveaux de gris, flou 3x3 contre le bruit
     const W=this.W,H=this.H;this.cx.drawImage(vid,0,0,W,H);const d=this.cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H),o=new Uint8Array(W*H);
     for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
@@ -654,9 +733,10 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     const m=this.mask,th=CAL.th,pv=this.prev;let mv=0;
     for(let i=0;i<g.length;i++)if(m[i]&&Math.abs(g[i]-pv[i])>th)mv++;
     this.prev=g;
-    if(mv>Math.max(8,this.bArea*.0006)){this.moving=true;this.stable=0;this.idle=0;if(this.status!='wait')this.setStatus('move')}
+    if(mv>Math.max(8,this.bArea*.0006)){this.lastMv=Date.now();this.moving=true;this.stable=0;this.idle=0;if(this.status!='wait')this.setStatus('move')}
     else if(this.moving){if(++this.stable>=5){this.moving=false;this.settle(g)}}
-    else if(++this.idle>45){this.idle=0;this.refresh(g)}
+    else if(this.pendTrack&&this.idle>=20){this.pendTrack=false;this.idle++;trackCal(false)} // après un gros changement, on vérifie le calage dès que tout est calme
+    else if(++this.idle>45){this.idle=0;this.refresh(g);if(this.n==0&&(this.status=='ready'||this.status=='big')&&!(S&&S.visit&&S.visit.length)&&Date.now()-(this.lastMv||0)>8000&&Date.now()-lastTrack>12000)trackCal(false)}
     drawOv();
   },
   diff(a,b,comps){
@@ -681,14 +761,18 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     return{total,big};
   },
   settle(g){
-    const minA=this.bArea*.001,maxA=this.bArea*.09,fCur=this.grabFull();
+    const fCur=this.grabFull(); // image pleine résolution prise tout de suite, au même instant que g
+    if(this.base&&this.shifted(g,this.base)){this.setStatus('track');trackCal(true).then(ok=>{if(!ok)this.settle2(g,fCur)});return}
+    this.settle2(g,fCur)},
+  settle2(g,fCur){
+    const minA=this.bArea*.001,maxA=this.bArea*.09;
     if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty);
       if(de.total<minA){this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.setStatus('ready');onTakeout();return}}
     const d=this.diff(g,this.base,true),fPrev=this.fBase;
     this.base=g;this.fBase=fCur;
     if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),area:d.big.length,total:d.total,minA,maxA});
     if(d.big.length<minA){this.setStatus(S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready');return}
-    if(d.big.length>maxA){this.setStatus('big');return}
+    if(d.big.length>maxA){this.setStatus('big');this.pendTrack=true;return}
     if(this.n>0&&this.empty){ // la zone a retrouvé son aspect « cible vide » : c'est une fléchette retirée, pas lancée
       const gn=this.gain(g,this.empty),th=CAL.th;let back=0;for(const i of d.big)if(Math.abs(g[i]-this.empty[i]*gn)<=th)back++;
       if(back>d.big.length*.7){this.n=Math.max(0,this.n-1);this.setStatus('ready');return}}
@@ -746,7 +830,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
   },
   setStatus(s,extra){
     this.status=s;
-    const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',dart:'Fléchette : '+(extra||'')}[s];
+    const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',track:'Recalage…',tracked:'Cible recalée',lost:'Cible perdue : recalibre',dart:'Fléchette : '+(extra||'')}[s];
     for(const el of[$('#hdrPill'),$('#homePill')]){el.textContent=txt;el.className='pill '+s}
     $('#hdrPill').hidden=!(this.on&&view!='home');
   }
@@ -768,8 +852,9 @@ function drawOv(){
   if(Cam.line&&(Cam.test||view=='play')){const[a,b]=Cam.line;x.strokeStyle='#00e5ff';x.lineWidth=2;x.beginPath();x.moveTo(a[0]*w,a[1]*h);x.lineTo(b[0]*w,b[1]*h);x.stroke()}
   if(view=='cal'&&calMode=='manual'){x.lineWidth=2.5;CAL.pts.forEach((p,i)=>{x.strokeStyle='#ffd400';x.beginPath();x.arc(p[0]*w,p[1]*h,13,0,7);x.stroke();x.fillStyle='#ffd400';x.font='700 15px Inter,sans-serif';x.fillText(i+1,p[0]*w,p[1]*h-24)})}
   for(const p of Cam.marks){const X=p[0]*w,Y=p[1]*h;x.strokeStyle='#111';x.lineWidth=3;x.beginPath();x.moveTo(X-9,Y);x.lineTo(X+9,Y);x.moveTo(X,Y-9);x.lineTo(X,Y+9);x.stroke();x.strokeStyle='#ffd400';x.lineWidth=1.5;x.stroke()}
-  if(view=='cal'&&drag>=0&&Cam.on&&CAL.pts[drag]){ // loupe x4 au-dessus du doigt
-    const p=CAL.pts[drag],Rl=58,Z=4,X=p[0]*w,Y=p[1]*h,lx=Math.min(w-Rl-4,Math.max(Rl+4,X)),ly=Y-Rl-36>Rl?Y-Rl-36:Y+Rl+36;
+  const lp=view=='cal'&&Cam.on?(tapPt||(drag>=0&&CAL.pts[drag])):null;
+  if(lp){ // loupe x4 au-dessus du doigt
+    const p=lp,Rl=58,Z=4,X=p[0]*w,Y=p[1]*h,lx=Math.min(w-Rl-4,Math.max(Rl+4,X)),ly=Y-Rl-36>Rl?Y-Rl-36:Y+Rl+36;
     const vw=vid.videoWidth,vh=vid.videoHeight,sw=2*Rl/(w/vw)/Z,sh=2*Rl/(h/vh)/Z;
     x.save();x.beginPath();x.arc(lx,ly,Rl,0,7);x.clip();x.drawImage(vid,p[0]*vw-sw/2,p[1]*vh-sh/2,sw,sh,lx-Rl,ly-Rl,2*Rl,2*Rl);x.restore();
     x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(lx,ly,Rl,0,7);x.stroke();
@@ -778,7 +863,7 @@ function drawOv(){
 }
 
 /* ---------- calibration ---------- */
-let drag=-1,calMode='auto',calHist=[],calBusy=false;
+let tapPt=null,drag=-1,calMode='auto',calHist=[],calBusy=false;
 const calSnap=()=>JSON.stringify({pts:CAL.pts,H:CAL.H,k:CAL.k,err:CAL.err,n:CAL.n,mode:calMode});
 function pushCal(){calHist.push(calSnap());if(calHist.length>40)calHist.shift();$('#calUndo').disabled=false}
 function applyCal(o){CAL.pts=o.pts;CAL.H=o.H;CAL.k=o.k;CAL.err=o.err;CAL.n=o.n;calMode=o.mode||'auto';CAL.Hi=CAL.H?hinv(CAL.H):null;calcPose();Cam.buildMask();saveCal();calText();drawOv()}
@@ -787,7 +872,7 @@ function calText(){
   if(Cam.test)return;
   const t=!Cam.on?'Autorise la caméra pour commencer.'
     :calBusy?'Recherche de la cible…'
-    :calMode=='tapc'?'Touche le centre de la cible (le bull) sur l\'image.'
+    :calMode=='tapc'?'Pose le doigt près du bull, glisse en regardant la loupe, relâche pile dessus.'
     :calMode=='manual'?(CAL.pts.length<4?`Point ${CAL.pts.length+1} / 4 : pose le doigt puis glisse sur ${CALTXT[CAL.pts.length]} (loupe). « Annuler » retire le dernier point.`:'Les cercles blancs doivent coller aux fils. Glisse un point jaune si besoin, puis Valider.')
     :!CAL.H?'Cadre toute la cible, vide et éclairée : la détection est automatique.'
     :'Cible détectée. Si les numéros jaunes sont sur les bons secteurs, touche Valider.';
@@ -911,8 +996,11 @@ async function autoDetect(opt){
     for(const wb of wbs){WBK=wb;
     for(const sT of[.42,.32,.24,.17]){const r=detectBoard(img,sT,opt&&opt.center);if(r&&!r.fail){const sc=r.ratio*10-r.res;if(!det||sc>det.sc){det=r;det.sc=sc;det.wb=wb;CST=sT}if(r.ratio>=2&&r.res<3)break}else if(r&&!diag)diag=r}
       if(det&&det.ratio>=2&&det.res<3)break}
+    if(!det&&!(opt&&opt.center)){ // pas trouvée d'emblée : on part du bull repéré tout seul, puis de plusieurs points de l'image
+      const seeds=[...bullCandidates(img),[.5,.5],[.35,.5],[.65,.5],[.5,.35],[.5,.65],[.3,.3],[.7,.3],[.3,.7],[.7,.7]];
+      for(const c of seeds){const r=findBoard(img,c);if(r){det=r;break}}}
     if(det)WBK=det.wb;
-    if(!det)return fail('Cible pas trouvée seule. Touche le centre de la cible (le bull) sur l\'image : je relance à partir de là.');
+    if(!det)return fail('Je n\'ai pas trouvé la cible. Pose le doigt près du bull et glisse : la loupe zoome pour viser pile. Relâche sur le bull.');
     CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);diag=det;
     for(let it=0;it<45;it++){const pr=semanticPairs(img);if(pr.length<24)break;
       let H=fitH(pr.map(p=>p.b),pr.map(p=>p.p));const res=pr.map(p=>{const r=hap(H,p.b[0],p.b[1]);return Math.hypot(r[0]-p.p[0],r[1]-p.p[1])}),m=[...res].sort((a,b)=>a-b)[res.length>>1];
@@ -921,10 +1009,12 @@ async function autoDetect(opt){
     CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();
     calBusy=false;await refineCal();
     const chk=checkCal(img);window.__ocheChk=[chk,diag&&diag.ratio,CST];
-    if(chk.ring<.6||chk.plain<.6){if(opt&&opt.center)return fail('Je n\'arrive pas à caler la cible ici. Plus de lumière sur la cible, cible entière dans l\'image, puis Relancer (ou « Placer 4 points à la main »).');
-      return fail('Le calage ne colle pas. Touche le centre de la cible (le bull) sur l\'image : je relance à partir de là.')}
+    if(chk.ring<.6||chk.plain<.6){
+      if(!opt||(!opt.center&&!opt.auto)){const bc=bullCandidates(img);if(bc.length){fail('');await autoDetect({center:bc[0],auto:1});return}} // nouvel essai tout seul depuis le bull repéré
+      if(opt&&opt.center&&!opt.auto)return fail('Je n\'arrive pas à caler la cible ici. Plus de lumière sur la cible, cible entière dans l\'image, puis Relancer (ou « Placer 4 points à la main »).');
+      return fail('Le calage ne colle pas. Pose le doigt près du bull et glisse : la loupe zoome pour viser pile. Relâche sur le bull.')}
     calMode='auto';calText();
-  }catch(e){fail('La détection a échoué ('+e.message+'). Touche le centre de la cible pour réessayer.')}
+  }catch(e){fail('La détection a échoué ('+e.message+'). Pose le doigt sur le bull (avec la loupe) pour réessayer.')}
 }
 function diagPhoto(){ // image à envoyer pour le support : ce que la caméra voit + ce que l'appli reconnaît en rouge/vert
   if(!Cam.on)return;const img=Cam.grabRGB(),c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.putImageData(img,0,0);
@@ -939,16 +1029,16 @@ function rotateCal(dir){if(!CAL.H||calBusy)return;pushCal();const a=dir*18*D,c=M
 
 function evPos(e){const r=$('#ovl').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
 $('#ovl').addEventListener('pointerdown',e=>{
-  if(view=='cal'&&Cam.on&&calMode=='tapc'&&!calBusy){const[px,py]=evPos(e);Cam.marks=[[px,py]];drawOv();autoDetect({center:[px,py]}).then(()=>{Cam.marks=[];drawOv()});return}
+  if(view=='cal'&&Cam.on&&calMode=='tapc'&&!calBusy){const[px,py]=evPos(e);tapPt=[px,py];drawOv();return}
   if(view!='cal'||!Cam.on||calMode!='manual'||calBusy)return;const[px,py,r]=evPos(e);
   drag=CAL.pts.findIndex(p=>Math.hypot((p[0]-px)*r.width,(p[1]-py)*r.height)<30);
   pushCal();
   if(drag<0&&CAL.pts.length<4){CAL.pts.push([px,py]);drag=CAL.pts.length-1}
   if(drag>=0)$('#ovl').setPointerCapture(e.pointerId);else calHist.pop();computeCal();calText();drawOv();
 });
-$('#ovl').addEventListener('pointermove',e=>{if(drag<0)return;const[px,py]=evPos(e);CAL.pts[drag]=[Math.min(1,Math.max(0,px)),Math.min(1,Math.max(0,py))];
+$('#ovl').addEventListener('pointermove',e=>{if(tapPt){const[px,py]=evPos(e);tapPt=[Math.min(1,Math.max(0,px)),Math.min(1,Math.max(0,py))];drawOv();return}if(drag<0)return;const[px,py]=evPos(e);CAL.pts[drag]=[Math.min(1,Math.max(0,px)),Math.min(1,Math.max(0,py))];
   if(CAL.pts.length==4){CAL.k=0;CAL.H=fitH(CALREF,CAL.pts.map(p=>[p[0]*CAL.vw,p[1]*CAL.vh]));CAL.Hi=hinv(CAL.H)}drawOv()});
-$('#ovl').addEventListener('pointerup',()=>{if(drag<0)return;drag=-1;computeCal();saveCal();calText();drawOv();if(CAL.pts.length==4)refineCal().then(calText)});
+$('#ovl').addEventListener('pointerup',()=>{if(tapPt){const c=tapPt;tapPt=null;Cam.marks=[c];drawOv();autoDetect({center:c}).then(()=>{Cam.marks=[];drawOv()});return}if(drag<0)return;drag=-1;computeCal();saveCal();calText();drawOv();if(CAL.pts.length==4)refineCal().then(calText)});
 async function ensureCam(){
   if(Cam.on)return true;
   try{await Cam.start();return true}catch(e){
@@ -1045,7 +1135,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 new ResizeObserver(drawOv).observe($('#camBox'));
 
 /* ---------- démarrage ---------- */
-window.__oche={Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
+window.__oche={bullCandidates,trackCal,Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
 drawBoard();
 const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
 const sc=load(KEY+'.c');if(sc)C={...C,...sc};
