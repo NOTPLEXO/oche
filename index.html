@@ -71,7 +71,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .tile .ico{position:absolute;right:12px;top:14px;width:42px;height:42px;opacity:.95}
 .tile.x01{background:linear-gradient(160deg,#ff6a45,#e5482a)}
 .tile.cricket{background:linear-gradient(160deg,#ffab45,#f08a1a);color:#1a1208}
-.tile.world{grid-column:1/-1;min-height:150px;background:linear-gradient(160deg,#a96cf5,#8348dc)}
+.tile.world{grid-column:1/-1;min-height:150px;background:linear-gradient(160deg,#a96cf5,#8348dc)}.tile.capital{grid-column:1/-1;min-height:150px;background:linear-gradient(160deg,#24c4a8,#0f8f86)}
 .tile.sel{border-color:#fff;box-shadow:0 10px 30px rgb(0 0 0/.45);transform:translateY(-2px)}
 .tile.sel::after{content:"✓";position:absolute;right:14px;bottom:12px;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:800}
 .box{background:var(--card);border-radius:26px;padding:18px}
@@ -298,8 +298,31 @@ const GAMES={
   cricket:{name:'Cricket',desc:'Ferme tes numéros, marque des points.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="32" cy="32" r="26"/><path d="M14 14l36 36M50 14 14 50"/></svg>',
     opts:[{k:'cmode',l:'Mode',v:[['std','Standard'],['nopts','Sans points']]},LEGS]},
   world:{name:'Tour du monde',desc:'De 1 à 20 puis le bull, dans l\'ordre. Le premier au bout gagne.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="32" cy="32" r="26"/><path d="M32 16v16l11 8"/></svg>',
-    opts:[{k:'wvar',l:'Cases valides',v:[['any','Toutes'],['double','Doubles'],['triple','Triples']]},{k:'skip',l:'Doubles et triples font sauter des numéros',v:[['0','Non'],['1','Oui']]},LEGS]}
+    opts:[{k:'wvar',l:'Cases valides',v:[['any','Toutes'],['double','Doubles'],['triple','Triples']]},{k:'skip',l:'Doubles et triples font sauter des numéros',v:[['0','Non'],['1','Oui']]},LEGS]},
+  capital:{name:'Le Capital',desc:'15 épreuves imposées. Réussis : tu ajoutes tes points. Rate : ton capital est divisé par 2.',ico:'<svg class="ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 50h44M16 50V30M28 50V22M40 50V30M52 50V14"/></svg>',
+    opts:[{k:'half',l:'Quand on divise par 2, arrondir',v:[['up','Au-dessus'],['down','En dessous']]}]}
 };
+/* Le Capital : épreuves dans l'ordre de la fiche */
+const CAP=[{t:'cap',l:'Capital',h:'Marque le plus possible : ce total devient ton capital'},{t:'n',n:20,l:'20',h:'Toutes les fléchettes dans le 20 comptent'},{t:'adj',l:'3 à côté',h:'3 cases voisines sur la cible (ex. 4 · 13 · 6)'},
+  {t:'n',n:19,l:'19',h:'Toutes les fléchettes dans le 19 comptent'},{t:'seq',l:'3 à suivre',h:'3 nombres qui se suivent (ex. 12 · 13 · 14)'},{t:'n',n:18,l:'18',h:'Toutes les fléchettes dans le 18 comptent'},
+  {t:'57',l:'57 points',h:'57 pile avec 1, 2 ou 3 fléchettes (Valider pour t\'arrêter)'},{t:'n',n:17,l:'17',h:'Toutes les fléchettes dans le 17 comptent'},{t:'col',l:'3 couleurs',h:'3 couleurs différentes : blanc, noir, vert, rouge'},
+  {t:'n',n:16,l:'16',h:'Toutes les fléchettes dans le 16 comptent'},{t:'tri',l:'Triple',h:'Au moins un triple'},{t:'n',n:15,l:'15',h:'Toutes les fléchettes dans le 15 comptent'},
+  {t:'dbl',l:'Double',h:'Au moins un double'},{t:'n',n:14,l:'14',h:'Toutes les fléchettes dans le 14 comptent'},{t:'bull',l:'Centre',h:'Au moins un centre (le 25 compte)'}];
+const colorOf=(n,m)=>!n?null:n==25?(m==2?'R':'V'):ORDER.indexOf(n)%2==0?(m==1?'N':'R'):(m==1?'B':'V');
+function capEval(r,v){ // {ok, pts} pour une volée à l'épreuve r
+  const sum=v.reduce((a,d)=>a+d.v,0),nums=v.filter(d=>d.n&&d.n!=25).map(d=>d.n);
+  switch(r.t){
+    case 'cap':return{ok:true,pts:sum};
+    case 'n':{const p=v.filter(d=>d.n==r.n).reduce((a,d)=>a+d.v,0);return{ok:p>0,pts:p}}
+    case 'adj':{if(nums.length<3||new Set(nums).size<3)return{ok:false,pts:0};const ix=nums.map(n=>ORDER.indexOf(n));
+      const ok=ix.some(a=>[1,2].every(k=>ix.includes((a+k)%20)));return{ok,pts:ok?sum:0}}
+    case 'seq':{if(nums.length<3||new Set(nums).size<3)return{ok:false,pts:0};const ok=Math.max(...nums)-Math.min(...nums)==2;return{ok,pts:ok?sum:0}}
+    case '57':return{ok:sum==57,pts:sum==57?57:0};
+    case 'col':{const c=v.map(d=>colorOf(d.n,d.m)).filter(Boolean);const ok=c.length==3&&new Set(c).size==3;return{ok,pts:ok?sum:0}}
+    case 'tri':{const ok=v.some(d=>d.m==3);return{ok,pts:ok?sum:0}}
+    case 'dbl':{const ok=v.some(d=>d.m==2);return{ok,pts:ok?sum:0}}
+    case 'bull':{const ok=v.some(d=>d.n==25);return{ok,pts:ok?sum:0}}
+  }}
 
 /* ---------- cible ---------- */
 function arc(r1,r2,a1,a2){const[a,b]=P(r2,a1),[c,d]=P(r2,a2),[e,f]=P(r1,a2),[g,h]=P(r1,a1);return `M${a} ${b}A${r2} ${r2} 0 0 1 ${c} ${d}L${e} ${f}A${r1} ${r1} 0 0 0 ${g} ${h}Z`}
@@ -342,17 +365,19 @@ const camMode=()=>S&&S.input=='cam'&&Cam.on;
 function newGame(c){
   const names=c.names.map(n=>n.trim()).filter(Boolean);
   S={cfg:JSON.parse(JSON.stringify(c)),mode:c.game,start:+c.start,in:c.in,out:c.out,legsTo:+c.legs,cmode:c.cmode,wvar:c.wvar,skip:c.skip=='1',input:c.input,
-    players:(names.length?names:['Joueur 1']).map(name=>({name,legs:0,darts:0,pts:0,best:0,n180:0,co:0,marksTot:0,hits:0})),
+    half:c.half||'up',round:0,players:(names.length?names:['Joueur 1']).map(name=>({name,legs:0,darts:0,pts:0,best:0,n180:0,co:0,marksTot:0,hits:0})),
     cur:0,legStarter:0,leg:1,visit:[],vStart:0,pending:null,done:false};
+  if(S.mode=='capital'){S.start=0;S.legsTo=1}
   hist=[];resetLeg();
 }
 function resetLeg(){
-  S.players.forEach(p=>{p.score=S.start;p.opened=S.in=='straight';p.marks={};CR.forEach(t=>p.marks[t]=0);p.cpts=0;p.ti=0});
+  S.players.forEach(p=>{p.score=S.start;p.opened=S.in=='straight';p.marks={};CR.forEach(t=>p.marks[t]=0);p.cpts=0;p.ti=0;p.caps=[]});S.round=0;
   S.cur=S.legStarter;S.visit=[];S.vStart=cp().score;S.pending=null;
 }
 function visitTotal(){
   if(S.mode=='x01')return S.vStart-cp().score;
   if(S.mode=='cricket')return S.visit.reduce((a,d)=>a+(d.mk||0),0);
+  if(S.mode=='capital')return S.visit.reduce((a,d)=>a+d.v,0);
   return S.visit.filter(d=>d.ok).length;
 }
 function throwDart(n,m,xy,src,unsure){
@@ -377,6 +402,9 @@ function throwDart(n,m,xy,src,unsure){
     if(CR.includes(n)){const add=Math.min(m,3-p.marks[n]),exc=m-add;p.marks[n]+=add;d.mk=m;p.marksTot+=m;
       if(S.cmode=='std'&&exc>0&&S.players.some(o=>o!==p&&o.marks[n]<3))p.cpts+=exc*n}
     if(CR.every(t=>p.marks[t]>=3)&&(S.cmode=='nopts'||S.players.every(o=>o===p||p.cpts>=o.cpts))){legWon(p);return true}
+  }else if(S.mode=='capital'){
+    const r=CAP[S.round];if(r.t=='n'&&n==r.n)d.ok=true;
+    if(r.t=='57'&&visitTotal()>=57&&S.visit.length<3){endVisit('ok');return true} // 57 atteint ou dépassé : la volée s'arrête
   }else{
     const t=SEQ[p.ti];
     const ok=n&&n==t&&(S.wvar=='any'||(S.wvar=='double'&&m==2)||(S.wvar=='triple'&&(m==3||t==25)));
@@ -389,6 +417,12 @@ function endVisit(kind){
   const t=visitTotal(),p=cp();
   if(kind=='ok'&&S.mode=='x01'){if(t>p.best)p.best=t;if(t==180)p.n180++}
   if(S.mode=='x01')p.last=kind=='bust'?'Bust':t;
+  if(S.mode=='capital'){const r=CAP[S.round],e=capEval(r,S.visit),before=p.score;
+    if(r.t=='cap')p.score=e.pts;else if(e.ok)p.score+=e.pts;else p.score=S.half=='down'?Math.floor(p.score/2):Math.ceil(p.score/2);
+    if(e.ok&&r.t!='cap')p.hits++;if(r.t!='cap')p.caps.push({r:S.round,ok:e.ok,d:p.score-before});p.last=r.t=='cap'?p.score:e.ok?'+'+e.pts:'÷2';
+    S.pending={kind};fx(r.t=='cap'?p.score:e.ok?'+'+e.pts:'÷ 2',e.ok?(e.pts>=60?'hot':''):'bust');
+    say(r.t=='cap'?'Capital : '+p.score:e.ok?'Réussi, plus '+e.pts:'Raté, capital divisé par deux');
+    save();render();if(camMode())Cam.setStatus('wait');else timer=setTimeout(nextPlayer,e.ok?900:1300);return}
   S.pending={kind};
   if(kind=='bust'){fx('Bust','bust');try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}}else if(S.mode=='x01'&&t==180){fx('180','max');confetti(120)}else if(S.mode=='x01'&&t>=100)fx(t,'hot');else if(S.mode=='x01'&&t>0)fx(t);
   say(kind=='bust'?'Bust':S.mode=='x01'?(t==180?'Cent quatre-vingts !':String(t)):'');
@@ -398,13 +432,16 @@ function endVisit(kind){
 function nextPlayer(){
   if(timer){clearTimeout(timer);timer=null}
   if(!S.pending||S.pending.kind=='leg')return;
-  S.pending=null;S.visit=[];S.cur=(S.cur+1)%S.players.length;S.vStart=cp().score;
+  S.pending=null;S.visit=[];S.cur=(S.cur+1)%S.players.length;
+  if(S.mode=='capital'&&S.cur==S.legStarter&&++S.round>=CAP.length){ // dernière épreuve jouée : le plus gros capital gagne
+    S.round=CAP.length-1;let w=S.players[0];for(const q of S.players)if(q.score>w.score)w=q;S.cur=S.players.indexOf(w);legWon(w);return}
+  S.vStart=cp().score;
   if(camMode()){Cam.marks=[];if(S.players.length>1)say('À toi, '+cp().name)}
   save();render();
 }
 function legWon(p){
   if(S.mode=='x01'){const vt=S.vStart;if(vt>p.best)p.best=vt;if(vt==180)p.n180++;if(vt>p.co)p.co=vt}
-  p.legs++;p.last=S.mode=='x01'?S.vStart:p.last;S.pending={kind:'leg'};fx(S.mode=='x01'?'Checkout':'Gagné','max');confetti(S.legs>=S.legsTo?160:90);
+  p.legs++;p.last=S.mode=='x01'?S.vStart:p.last;S.pending={kind:'leg'};fx(S.mode=='x01'?'Checkout':S.mode=='capital'?p.score:'Gagné','max');confetti(S.legs>=S.legsTo?160:90);
   if(p.legs>=S.legsTo)S.done=true;
   say(S.done?'Victoire, '+p.name:'Manche pour '+p.name);
   save();render();showResult();
@@ -428,7 +465,7 @@ const MK=['','<svg viewBox="0 0 24 24"><path d="M6 18L18 6"/></svg>','<svg viewB
 function render(){
   if(!S)return;const p=cp();
   $('#who').textContent=p.name;
-  const desc=S.mode=='x01'?`${S.start} ${({straight:'',double:'double out',master:'master out'})[S.out]}`.trim():GAMES[S.mode].name;
+  const desc=S.mode=='x01'?`${S.start} ${({straight:'',double:'double out',master:'master out'})[S.out]}`.trim():S.mode=='capital'?`Capital · ${S.round+1}/${CAP.length} : ${CAP[S.round].l}`:GAMES[S.mode].name;
   $('#legno').textContent=desc+(S.legsTo>1?` · manche ${S.leg}`:'');
   const el=$('#scores');
   if(S.mode=='cricket'){
@@ -439,7 +476,7 @@ function render(){
   }else{
     el.innerHTML=`<div class="panels n${Math.min(S.players.length,2)}">`+S.players.map((q,i)=>{
       const t=SEQ[q.ti],big=S.mode=='world'?(t==25?'Bull':t):q.score,col=PAL[i%PAL.length],dark=col=='#ff9a2a'||col=='#e0b020';
-      const rows=S.mode=='world'?[['Précision',q.darts?Math.round(q.hits/q.darts*100)+'%':'–'],['Fléchettes',q.darts]]:[['Moyenne',avg(q)],['Dernier tour',q.last??'–'],['Fléchettes',q.darts]];
+      const rows=S.mode=='capital'?[['Épreuve',CAP[S.round].l],['Dernière',q.last??'–'],['Réussies',q.hits+' / '+q.caps.length]]:S.mode=='world'?[['Précision',q.darts?Math.round(q.hits/q.darts*100)+'%':'–'],['Fléchettes',q.darts]]:[['Moyenne',avg(q)],['Dernier tour',q.last??'–'],['Fléchettes',q.darts]];
       const din=S.mode=='x01'&&!q.opened?`<span class="tag">${S.in=='double'?'Double':'Double/triple'} pour entrer</span>`:'';
       return `<div class="pp ${i==S.cur?'on':'off'}" style="background:${col};${dark?'color:#1a1208':''}"><div class="who"><span class="disc">${esc(ini(q.name))}</span><span>${esc(q.name)}</span><span class="lg">${i==S.cur?'<i></i>':''}${S.legsTo>1?`<b>${q.legs}</b>`:''}</span></div><div class="mid"><span class="big">${big}</span></div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${din}</div>`}).join('')+'</div>';
     const on=el.querySelector('.pp.on');if(on&&S.players.length>2)on.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -447,7 +484,7 @@ function render(){
   $('#turnl').style.color=PAL[S.cur%PAL.length];
   $('#htitle').textContent=desc+(S.legsTo>1?` · first to ${S.legsTo}`:'');
   const v=S.visit,bust=S.pending&&S.pending.kind=='bust',t=visitTotal();
-  const unit=S.mode=='cricket'?'marques':S.mode=='world'?'touchés':'ce tour';
+  const unit=S.mode=='cricket'?'marques':S.mode=='world'?'touchés':S.mode=='capital'?(()=>{const r=CAP[S.round];if(r.t=='cap')return 'capital';if(!v.length)return 'ce tour';const e=capEval(r,v);return r.t=='n'?(e.ok?'dans le '+r.n:'pas encore'):e.ok?'réussi':v.length==3?'raté':'en cours'})():'ce tour';
   $('#visit').className='visit'+(bust?' bust':'');
   $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'inchangé':unit}</small></div>`;
   let h='';
@@ -455,6 +492,7 @@ function render(){
   else if(!S.pending&&!S.done){
     if(S.mode=='x01'&&p.opened){const co=checkout(p.score,3-v.length,S.out);if(co&&(S.out=='straight'||p.score<=170))h='Finish : '+co.join(' · ')}
     else if(S.mode=='x01')h=S.in=='double'?'Touche un double pour commencer':'Touche un double ou un triple pour commencer';
+    else if(S.mode=='capital')h=CAP[S.round].h;
     else if(S.mode=='world'){const tt=SEQ[p.ti];h='Vise '+(S.wvar=='double'?'le double ':S.wvar=='triple'&&tt!=25?'le triple ':'le ')+(tt==25?'bull':tt)}
   }
   const un=v.findIndex(d=>d.unsure);if(un>=0&&!S.done)h=`Fléchette ${un+1} près d'un fil : vérifie-la`+(h?' · '+h:'');
@@ -468,7 +506,7 @@ function render(){
 }
 function statsTable(){
   const cols=S.mode=='x01'?[['Moy.',avg],['Meilleur tour',p=>p.best],['180',p=>p.n180],['Finish max',p=>p.co||'—'],['Fléch.',p=>p.darts]]
-    :S.mode=='cricket'?[['MPR',mpr],['Points',p=>p.cpts],['Fléch.',p=>p.darts]]:[['Précision',p=>p.darts?Math.round(p.hits/p.darts*100)+' %':'—'],['Fléch.',p=>p.darts]];
+    :S.mode=='cricket'?[['MPR',mpr],['Points',p=>p.cpts],['Fléch.',p=>p.darts]]:S.mode=='capital'?[['Capital',p=>p.score],['Épreuves réussies',p=>p.hits+' / '+(CAP.length-1)],['Fléch.',p=>p.darts]]:[['Précision',p=>p.darts?Math.round(p.hits/p.darts*100)+' %':'—'],['Fléch.',p=>p.darts]];
   return `<div class="scroll"><table class="st"><thead><tr><th>Joueur</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th>Manches</th></tr></thead><tbody>${S.players.map(p=>`<tr><td>${esc(p.name)}</td>${cols.map(c=>`<td>${c[1](p)}</td>`).join('')}<td>${p.legs}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function showResult(){
@@ -1076,6 +1114,7 @@ $('#lockExp').addEventListener('change',e=>{if(Cam.on)Cam.lock(e.target.checked)
 
 /* ---------- lobby ---------- */
 function drawHome(){
+  if(C.game=='capital'&&!C.half)C.half='up';
   $('#tiles').innerHTML=Object.entries(GAMES).map(([k,g])=>`<button class="tile ${k}${C.game==k?' sel':''}" data-g="${k}">${g.ico}<b>${g.name}</b><span>${g.desc}</span></button>`).join('');
   const g=GAMES[C.game];$('#setTitle').textContent='Paramètres '+g.name;
   $('#settings').innerHTML=g.opts.map(o=>`<div class="opt"><label>${o.l}</label><div class="seg" data-k="${o.k}">${o.v.map(([v,l])=>`<button data-v="${v}" class="${C[o.k]==v?'sel':''}">${l}</button>`).join('')}</div></div>`).join('');
