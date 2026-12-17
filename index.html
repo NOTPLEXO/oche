@@ -1012,7 +1012,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     this.settle2(g,fCur)},
   settle2(g,fCur){
     const minA=this.bArea*.001,maxA=this.bArea*.09;
-    const takeout=()=>{this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.clearDarts();this.setStatus('ready');onTakeout()};
+    const takeout=()=>{this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.hits=[];this.hitsMM=[];this.clearDarts();this.setStatus('ready');onTakeout()};
     const full=this.n>=3||(S&&S.input=='cam'&&S.pending&&S.pending.kind!='leg'); // volée terminée : on attend seulement le retrait
     const backFrac=(img,pts)=>{const gn=this.gain(img,this.empty),th=CAL.th;let k=0,c=0;for(const i of pts){c++;if(Math.abs(img[i]-this.empty[i]*gn)<=th)k++}return c?k/c:1};
     if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty,true);
@@ -1028,8 +1028,15 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     if(d.big.length>maxA){this.setStatus(this.n>0?'pull':'big');this.pendTrack=true;return}
     if(d.total>minA*4&&d.big.length<d.total*.3){this.setStatus('ready');return} // changements éparpillés (lumière, reflet) : pas une fléchette
     if(this.n>0&&this.empty&&d.old>.6&&backFrac(g,d.big)>.7){this.setStatus('pull');return} // une fléchette déjà comptée est retirée
+    // la fléchette précédente qui bouge encore (empennage qui vibre, fléchette qui s'affaisse) n'est pas une nouvelle fléchette
+    {const now=Date.now(),hs=(this.hits||[]).filter(h=>now-h.t<2200);let wob=this.n>0&&d.old>.45;
+      for(const h of hs){if(wob)break;let k=0;for(const i of d.big)if(h.m[i])k++;if(k>d.big.length*.5)wob=true}
+      if(wob){if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}for(const h of hs)for(const i of d.big)h.m[i]=1;this.setStatus('dart',this.lastLbl||'');return}}
     const r=this.locate(d.big,fCur,fPrev);
     const[bx,by]=img2board(r.tip[0],r.tip[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=wd<1;
+    if(this.n>0&&this.hitsMM&&this.hitsMM.some(h=>Math.hypot(h[0]-bx,h[1]-by)<4)){this.setStatus('dart',this.lastLbl||'');return} // même endroit qu'une fléchette déjà comptée
+    if(!sc.n&&this.n>0&&(this.hits||[]).some(h=>Date.now()-h.t<2000)&&d.big.length<this.bArea*.004){this.setStatus('dart',this.lastLbl||'');return} // petit changement hors cible juste après un impact : vibration, pas un raté
+    {const m=new Uint8Array(W*this.H),Rr=5;for(const i of d.big){const x=i%W,y=(i/W)|0;for(let yy=Math.max(0,y-Rr);yy<=Math.min(this.H-1,y+Rr);yy++)for(let xx=Math.max(0,x-Rr);xx<=Math.min(W-1,x+Rr);xx++)m[yy*W+xx]=1}(this.hits=this.hits||[]).push({m,t:Date.now()})}(this.hitsMM=this.hitsMM||[]).push([bx,by]);this.lastLbl=label(sc.n,sc.m);
     this.n++;this.marks.push(r.tip);this.blob=d.big;this.line=r.line;if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}
     this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
     if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
