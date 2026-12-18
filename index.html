@@ -39,6 +39,7 @@ h2,h3{margin:0}
 </style>
 </head>
 <body>
+<button id="recSend" hidden>● Envoyer les 30 dernières secondes</button>
 
 <style>
 header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg),rgb(15 21 18/.85));backdrop-filter:blur(8px);padding-top:env(safe-area-inset-top)}
@@ -171,7 +172,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
     <div class="go2"><button id="calOk" class="pri">Valider</button><button id="calAuto">Relancer</button></div>
     <div class="fix"><span>Numéros décalés ?</span><button id="calRotL" aria-label="Tourner les numéros d'un secteur vers la gauche">↺</button><button id="calRotR" aria-label="Tourner les numéros d'un secteur vers la droite">↻</button><button id="calUndo">Annuler</button></div>
     <details class="tips"><summary>Plus d'options</summary>
-      <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calDiag">Photo pour le support</button><button id="calBack">Retour au menu</button></div>
+      <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calDiag">Photo pour le support</button><button id="calRec">Enregistrer pour le support</button><button id="calBack">Retour au menu</button></div>
       <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
       <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
       <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition (si le téléphone le permet)</label>
@@ -240,6 +241,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .keys button:active{background:var(--card2)}
 .keys .wide{grid-column:span 5;font:400 24px var(--D)}.keys .miss{grid-column:span 3;font:700 17px Inter,sans-serif}
 .ctlrow{display:flex;justify-content:center;margin-top:12px}
+#recSend{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:60;min-height:40px;padding:0 14px;border-radius:20px;background:#e0263b;color:#fff;border:0;font:700 14px Inter,sans-serif;box-shadow:0 4px 14px #0006}
 #miss{min-height:58px;min-width:220px;background:transparent;border:2px solid #7d8cff;color:#a9b2ff;font-size:19px}
 .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:4px;background:#000;padding:6px;border-radius:999px;box-shadow:0 12px 34px rgb(0 0 0/.55)}
 .dock button{min-width:84px;min-height:54px;background:transparent;color:#cfd8d2;border-radius:999px;display:grid;place-items:center}
@@ -849,6 +851,14 @@ async function trackCal(force,onlyIfOff){
 }
 
 /* ---------- moteur caméra ---------- */
+const REC={on:false,fr:[],busy:false,c:null,max:450, // enregistrement des 30 dernières secondes de caméra, pour le support
+  grab(){if(this.busy||!vid.videoWidth)return;if(!this.c){const k=Math.min(1,1280/vid.videoWidth);this.c=document.createElement('canvas');this.c.width=Math.round(vid.videoWidth*k);this.c.height=Math.round(vid.videoHeight*k)}
+    this.busy=true;this.c.getContext('2d').drawImage(vid,0,0,this.c.width,this.c.height);this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push(b);if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.72)},
+  toggle(){this.on=!this.on;if(!this.on){this.fr=[]}recUI()},
+  async send(){if(!this.fr.length)return;const f=new File(this.fr.slice(),'oche-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.mjpeg',{type:'application/octet-stream'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Oche — enregistrement'});return}}catch(e){if(e.name=='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}};
+function recUI(){const b=$('#calRec');if(b)b.textContent=REC.on?'Arrêter l\'enregistrement':'Enregistrer pour le support';const f=$('#recSend');if(f)f.hidden=!REC.on}
 const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:null,base:null,empty:null,fBase:null,mask:null,bArea:0,
   moving:false,stable:0,idle:0,n:0,marks:[],blob:null,line:null,test:false,status:'off',iv:null,wl:null,ref:null,refPts:null,sh:[0,0],dmask:null,dCount:0,
   async start(){
@@ -968,15 +978,18 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     return out},
   tick(){
     if(vid.readyState<2)return;
+    if(REC.on)REC.grab();
     if(!this.mask){drawOv();return}
     const raw=this.grab();
     if(!this.ref)this.setRef(raw);
-    const sh=this.estShift(raw);this.sh=sh;const g=this.warp(raw,sh);
+    const sh=this.estShift(raw);this.sh=sh;let g=this.warp(raw,sh);const gw=g;
     if(!this.prev){this.prev=g;this.base=g;if(!this.empty)this.empty=g;this.fBase=this.grabFull();drawOv();return}
-    const m=this.mask,th=CAL.th,pv=this.prev,W=this.W,H=this.H,rg=this.rowGain(g,pv),ch=this.chBuf&&this.chBuf.length==g.length?this.chBuf:(this.chBuf=new Uint8Array(g.length));ch.fill(0);
+    const m=this.mask,th=CAL.th,W=this.W,H=this.H;
+    let pv=this.prev;
+    const rg=this.rowGain(g,pv),ch=this.chBuf&&this.chBuf.length==g.length?this.chBuf:(this.chBuf=new Uint8Array(g.length));ch.fill(0);
     for(let y=1;y<H-1;y++){const gr=rg[y];for(let x=1;x<W-1;x++){const i=y*W+x;if(!m[i])continue;const v=g[i];let ok=false;for(const j of[i,i-1,i+1,i-W,i+W]){const e=v-pv[j]*gr;if(e<=th&&e>=-th){ok=true;break}}if(!ok)ch[i]=1}}
     let mv=0;for(let i=W+1;i<g.length-W-1;i++)if(ch[i]&&ch[i-1]+ch[i+1]+ch[i-W]+ch[i+W]>=2)mv++; // seuls les changements groupés comptent (pas le bruit, pas le grain)
-    this.prev=g;this.mv=mv;const mh=this.mvHist||(this.mvHist=[]);mh.push(mv);if(mh.length>40)mh.shift();
+    g=gw;this.prev=g;this.mv=mv;const mh=this.mvHist||(this.mvHist=[]);mh.push(mv);if(mh.length>40)mh.shift();
     const lim=Math.max(12,this.bArea*.0012,(this.noise||0));
     if(mv>lim){this.lastMv=Date.now();if(!this.moving)this.mvStart=Date.now();this.moving=true;this.stable=0;this.idle=0;
       // « mouvement » qui ne finit pas alors que rien ne bouge vraiment (scintillement, mise au point) : on relève le seuil de bruit
@@ -1023,7 +1036,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     this.settle2(g,fCur)},
   settle2(g,fCur){
     const minA=this.bArea*.001,maxA=this.bArea*.09;
-    const takeout=()=>{this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.hits=[];this.hitsMM=[];this.clearDarts();this.setStatus('ready');onTakeout()};
+    const takeout=()=>{this.base=g;this.empty=g;this.fBase=fCur;this.n=0;this.blob=this.line=null;this.marks=[];this.hits=[];this.hitsMM=[];this.clearDarts();onTakeout();this.setStatus('ready')}; // « Prête » après le passage au joueur suivant (sinon « Retire tes fléchettes » restait affiché)
     const full=this.n>=3||(S&&S.input=='cam'&&S.pending&&S.pending.kind!='leg'); // volée terminée : on attend seulement le retrait
     const backFrac=(img,pts)=>{const gn=this.gain(img,this.empty),th=CAL.th;let k=0,c=0;for(const i of pts){c++;if(Math.abs(img[i]-this.empty[i]*gn)<=th)k++}return c?k/c:1};
     if(this.n>0||(S&&S.input=='cam'&&S.visit.length)){const de=this.diff(g,this.empty,true);
@@ -1042,7 +1055,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     if(d.big.length<minA){if(!st)st=S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready';break}
     if(d.big.length>maxA){if(!pass){st=this.n>0?'pull':'big';this.pendTrack=true}break}
     if(d.total>minA*4&&d.big.length<d.total*.3){if(!st)st='ready';break} // changements éparpillés (lumière, reflet) : pas une fléchette
-    if(this.n>0&&this.empty&&d.old>.6&&backFrac(g,d.big)>.7){st='pull';break} // une fléchette déjà comptée est retirée
+    if(this.n>0&&this.empty&&d.old>.6&&backFrac(g,d.big)>.7){st=(this.hits||[]).some(h=>Date.now()-h.t<2200)?'keep':'pull';absorb(d.big,3);continue} // une fléchette déjà comptée est retirée
     // la fléchette précédente qui bouge encore (empennage qui vibre, fléchette qui s'affaisse) n'est pas une nouvelle fléchette
     {const now=Date.now(),hs=(this.hits||[]).filter(h=>now-h.t<2200);let wob=this.n>0&&d.old>.45;
       for(const h of hs){if(wob)break;let k=0;for(const i of d.big)if(h.m[i])k++;if(k>d.big.length*.5)wob=true}
@@ -1358,7 +1371,7 @@ async function openCal(back){
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
 $('#calAuto').addEventListener('click',()=>autoDetect());
-$('#calDiag').addEventListener('click',diagPhoto);
+$('#calDiag').addEventListener('click',diagPhoto);$('#calRec').addEventListener('click',()=>REC.toggle());$('#recSend').addEventListener('click',()=>REC.send());
 $('#calRotL').addEventListener('click',()=>rotateCal(-1));
 $('#calRotR').addEventListener('click',()=>rotateCal(1));
 $('#calUndo').addEventListener('click',calUndo);
