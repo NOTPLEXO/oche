@@ -961,6 +961,11 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     return{g,w:im.width,h:im.height,ox:sh[0]*im.width/this.W,oy:sh[1]*im.height/this.H}},
   gain(a,b){ // compensation de luminosité, calculée seulement sur les pixels qui n'ont pas changé
     const m=this.mask;let g=1;for(let it=0;it<2;it++){let sa=0,sb=0;for(let i=0;i<a.length;i+=3)if(m[i]&&Math.abs(a[i]-b[i]*g)<12){sa+=a[i];sb+=b[i]}if(sb)g=Math.min(1.4,Math.max(.7,sa/sb))}return g},
+  rowGain(a,b){ // luminosité compensée par bandes horizontales : le scintillement des LED fait défiler des bandes plus claires/plus sombres
+    const W=this.W,H=this.H,m=this.mask,g0=this.gain(a,b),B=12,nb=Math.ceil(H/B),gb=new Float32Array(nb).fill(g0),out=new Float32Array(H);
+    for(let k=0;k<nb;k++){let sa=0,sb=0;for(let y=k*B;y<Math.min(H,(k+1)*B);y++)for(let x=0;x<W;x+=2){const i=y*W+x;if(m[i]&&Math.abs(a[i]-b[i]*g0)<18){sa+=a[i];sb+=b[i]}}if(sb>200)gb[k]=Math.min(1.5,Math.max(.66,sa/sb))}
+    for(let y=0;y<H;y++){const t=y/B-.5,k=Math.max(0,Math.min(nb-1,Math.floor(t))),k2=Math.min(nb-1,k+1),f=Math.max(0,Math.min(1,t-k));out[y]=gb[k]*(1-f)+gb[k2]*f}
+    return out},
   tick(){
     if(vid.readyState<2)return;
     if(!this.mask){drawOv();return}
@@ -968,19 +973,25 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     if(!this.ref)this.setRef(raw);
     const sh=this.estShift(raw);this.sh=sh;const g=this.warp(raw,sh);
     if(!this.prev){this.prev=g;this.base=g;if(!this.empty)this.empty=g;this.fBase=this.grabFull();drawOv();return}
-    const m=this.mask,th=CAL.th,pv=this.prev;let mv=0;
-    const W=this.W;for(let i=W+1;i<g.length-W-1;i++){if(!m[i])continue;const v=g[i];let ok=false;for(const j of[i,i-1,i+1,i-W,i+W]){const e=v-pv[j];if(e<=th&&e>=-th){ok=true;break}}if(!ok)mv++}
-    this.prev=g;this.mv=mv;
-    if(mv>Math.max(10,this.bArea*.0008)){this.lastMv=Date.now();this.moving=true;this.stable=0;this.idle=0;if(this.status!='wait'&&this.status!='pull')this.setStatus('move')}
+    const m=this.mask,th=CAL.th,pv=this.prev,W=this.W,H=this.H,rg=this.rowGain(g,pv),ch=this.chBuf&&this.chBuf.length==g.length?this.chBuf:(this.chBuf=new Uint8Array(g.length));ch.fill(0);
+    for(let y=1;y<H-1;y++){const gr=rg[y];for(let x=1;x<W-1;x++){const i=y*W+x;if(!m[i])continue;const v=g[i];let ok=false;for(const j of[i,i-1,i+1,i-W,i+W]){const e=v-pv[j]*gr;if(e<=th&&e>=-th){ok=true;break}}if(!ok)ch[i]=1}}
+    let mv=0;for(let i=W+1;i<g.length-W-1;i++)if(ch[i]&&ch[i-1]+ch[i+1]+ch[i-W]+ch[i+W]>=2)mv++; // seuls les changements groupés comptent (pas le bruit, pas le grain)
+    this.prev=g;this.mv=mv;const mh=this.mvHist||(this.mvHist=[]);mh.push(mv);if(mh.length>40)mh.shift();
+    const lim=Math.max(12,this.bArea*.0012,(this.noise||0));
+    if(mv>lim){this.lastMv=Date.now();if(!this.moving)this.mvStart=Date.now();this.moving=true;this.stable=0;this.idle=0;
+      // « mouvement » qui ne finit pas alors que rien ne bouge vraiment (scintillement, mise au point) : on relève le seuil de bruit
+      if(Date.now()-this.mvStart>1500){const r=mh.slice(-15),mx=Math.max(...r),mn=Math.min(...r);if(mx<this.bArea*.02&&mx<mn*3+40){this.noise=mx*1.25;this.noiseT=Date.now();this.moving=false;this.stable=0;this.settle(g);drawOv();return}}
+      if(this.status!='wait'&&this.status!='pull')this.setStatus('move')}
     else if(this.moving){if(++this.stable>=3){this.moving=false;this.settle(g)}}
+    else if(this.noise&&Date.now()-this.noiseT>4000)this.noise*=.97;
     else if(Math.hypot(sh[0],sh[1])>4.5&&this.idle>6&&Date.now()-lastTrack>4000){this.idle++;this.setStatus('track');trackCal(true).then(ok=>{if(!ok)this.setStatus('ready')})} // le téléphone a vraiment bougé : on recale la cible
     else if(this.pendTrack&&this.idle>=20){this.pendTrack=false;this.idle++;trackCal(false)} // après un gros changement, on vérifie le calage dès que tout est calme
     else if(++this.idle>45){this.idle=0;this.refresh(g);if(this.n==0&&(this.status=='ready'||this.status=='big')&&!(S&&S.visit&&S.visit.length)&&Date.now()-(this.lastMv||0)>8000&&Date.now()-lastTrack>12000)trackCal(false)}
     drawOv();
   },
   diff(a,b,comps,filt){
-    const W=this.W,H=this.H,m=this.mask,th=CAL.th,n=a.length,bin=new Uint8Array(n),gn=this.gain(a,b);let total=0;
-    for(let i=W+1;i<n-W-1;i++){if(!m[i])continue;const v=a[i];let ok=false;
+    const W=this.W,H=this.H,m=this.mask,th=CAL.th,n=a.length,bin=new Uint8Array(n),rg=this.rowGain(a,b);let total=0;
+    for(let i=W+1;i<n-W-1;i++){if(!m[i])continue;const v=a[i],gn=rg[(i/W)|0];let ok=false;
       for(const j of[i,i-1,i+1,i-W,i+W,i-W-1,i-W+1,i+W-1,i+W+1]){const e=v-b[j]*gn;if(e<=th&&e>=-th){ok=true;break}}
       if(!ok&&!(filt&&filt(i))){bin[i]=1;total++}} // tolérant à un décalage d'un pixel (tremblement, interpolation)
     if(!comps)return{total};
@@ -1021,26 +1032,33 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
       if(de.big.length<minA*1.5||(back>=.8&&de.big.length<Math.max(minA*3,this.dCount*.45)))return takeout();
       if(full){this.base=g;this.fBase=fCur;this.setStatus('pull');return}} // main ou fléchettes en cours de retrait : rien n'est compté
     const fPrev=this.fBase,W=this.W,shT=fPrev&&fPrev.g?this.shadowTest(fCur,fPrev,this.gain(g,this.base)):null,kx=fCur.w/W,ky=fCur.h/this.H;
-    const d=this.diff(g,this.base,true,shT?(i=>shT(((i%W)+.5)*kx,(((i/W)|0)+.5)*ky)):null); // les ombres des fléchettes ne comptent pas
-    this.base=g;this.fBase=fCur;
-    if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),area:d.big.length,total:d.total,minA,maxA,old:d.old,sh:this.sh.slice()});
-    if(d.big.length<minA){this.setStatus(S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready');return}
-    if(d.big.length>maxA){this.setStatus(this.n>0?'pull':'big');this.pendTrack=true;return}
-    if(d.total>minA*4&&d.big.length<d.total*.3){this.setStatus('ready');return} // changements éparpillés (lumière, reflet) : pas une fléchette
-    if(this.n>0&&this.empty&&d.old>.6&&backFrac(g,d.big)>.7){this.setStatus('pull');return} // une fléchette déjà comptée est retirée
+    const filt=shT?(i=>shT(((i%W)+.5)*kx,(((i/W)|0)+.5)*ky)):null; // les ombres des fléchettes ne comptent pas
+    let bs=this.base,st=null;this.base=g;this.fBase=fCur;
+    const absorb=(pts,R)=>{const o=Uint8Array.from(bs),Hh=this.H;for(const i of pts){const x=i%W,y=(i/W)|0;for(let yy=Math.max(0,y-R);yy<=Math.min(Hh-1,y+R);yy++)for(let xx=Math.max(0,x-R);xx<=Math.min(W-1,x+R);xx++)o[yy*W+xx]=g[yy*W+xx]}bs=o};
+    // plusieurs fléchettes peuvent arriver pendant un même « mouvement » : on les prend une par une
+    for(let pass=0;pass<3;pass++){
+    const d=this.diff(g,bs,true,filt);
+    if(window.__ochedbg)window.__ochedbg.push({t:Date.now(),pass,area:d.big.length,total:d.total,minA,maxA,old:d.old,sh:this.sh.slice()});
+    if(d.big.length<minA){if(!st)st=S&&S.pending&&S.pending.kind!='leg'&&camMode()?'wait':'ready';break}
+    if(d.big.length>maxA){if(!pass){st=this.n>0?'pull':'big';this.pendTrack=true}break}
+    if(d.total>minA*4&&d.big.length<d.total*.3){if(!st)st='ready';break} // changements éparpillés (lumière, reflet) : pas une fléchette
+    if(this.n>0&&this.empty&&d.old>.6&&backFrac(g,d.big)>.7){st='pull';break} // une fléchette déjà comptée est retirée
     // la fléchette précédente qui bouge encore (empennage qui vibre, fléchette qui s'affaisse) n'est pas une nouvelle fléchette
     {const now=Date.now(),hs=(this.hits||[]).filter(h=>now-h.t<2200);let wob=this.n>0&&d.old>.45;
       for(const h of hs){if(wob)break;let k=0;for(const i of d.big)if(h.m[i])k++;if(k>d.big.length*.5)wob=true}
-      if(wob){if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}for(const h of hs)for(const i of d.big)h.m[i]=1;this.setStatus('dart',this.lastLbl||'');return}}
+      if(wob){if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}for(const h of hs)for(const i of d.big)h.m[i]=1;if(!st)st='keep';absorb(d.big,3);continue}}
     const r=this.locate(d.big,fCur,fPrev);
     const[bx,by]=img2board(r.tip[0],r.tip[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=wd<1;
-    if(this.n>0&&this.hitsMM&&this.hitsMM.some(h=>Math.hypot(h[0]-bx,h[1]-by)<4)){this.setStatus('dart',this.lastLbl||'');return} // même endroit qu'une fléchette déjà comptée
-    if(!sc.n&&this.n>0&&(this.hits||[]).some(h=>Date.now()-h.t<2000)&&d.big.length<this.bArea*.004){this.setStatus('dart',this.lastLbl||'');return} // petit changement hors cible juste après un impact : vibration, pas un raté
+    if(this.n>0&&this.hitsMM&&this.hitsMM.some(h=>Math.hypot(h[0]-bx,h[1]-by)<4)){if(!st)st='keep';absorb(d.big,3);continue} // même endroit qu'une fléchette déjà comptée
+    if(!sc.n){if(!st)st=this.n?'keep':'ready';absorb(d.big,3);continue} // pointe hors cible : jamais compté tout seul (main, reflet, secousse) ; une vraie fléchette ratée est comptée « Raté » au retrait
     {const m=new Uint8Array(W*this.H),Rr=5;for(const i of d.big){const x=i%W,y=(i/W)|0;for(let yy=Math.max(0,y-Rr);yy<=Math.min(this.H-1,y+Rr);yy++)for(let xx=Math.max(0,x-Rr);xx<=Math.min(W-1,x+Rr);xx++)m[yy*W+xx]=1}(this.hits=this.hits||[]).push({m,t:Date.now()})}(this.hitsMM=this.hitsMM||[]).push([bx,by]);this.lastLbl=label(sc.n,sc.m);
     this.n++;this.marks.push(r.tip);this.blob=d.big;this.line=r.line;if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}
-    this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
+    st='done';this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
     if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
     else if(view=='play'&&S&&S.input=='cam')throwDart(sc.n,sc.m,realToDisp(bx,by),'cam',un);
+    if(this.n>=3||this.test||(S&&S.pending))break;
+    absorb(d.big,4)}
+    if(st=='keep')this.setStatus('dart',this.lastLbl||'');else if(st&&st!='done')this.setStatus(st);
   },
   refresh(g){if(this.moving||!this.base)return;const d=this.diff(g,this.base);if(d.total<this.bArea*.0005){this.base=g;this.fBase=this.grabFull();if(this.n==0)this.empty=g}},
   locate(pts,fCur,fPrev){
@@ -1336,7 +1354,7 @@ let calBack='home';
 async function openCal(back){
   calBack=back||'home';show('cal');$('#calSlot').appendChild($('#camBox'));$('#camBox').classList.add('calib');calHist=[];
   calText();const ok=await ensureCam();calText();drawOv();
-  if(ok&&!CAL.H)setTimeout(()=>autoDetect(),900);
+  if(ok&&!CAL.H){for(let i=0;i<40&&!(vid.readyState>=2&&vid.videoWidth);i++)await new Promise(r=>setTimeout(r,50));setTimeout(()=>autoDetect(),250)} // dès que l'image arrive (laisse l'expo se poser un instant)
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
 $('#calAuto').addEventListener('click',()=>autoDetect());
