@@ -854,15 +854,21 @@ async function trackCal(force,onlyIfOff){
 }
 
 /* ---------- moteur caméra ---------- */
-const REC={on:false,fr:[],busy:false,c:null,max:450,log:[],t0:0,ready:null, // enregistrement des 30 dernières secondes de caméra, pour le support
-  grab(){if(this.busy||!vid.videoWidth)return;if(!this.c){const k=Math.min(1,1280/vid.videoWidth);this.c=document.createElement('canvas');this.c.width=Math.round(vid.videoWidth*k);this.c.height=Math.round(vid.videoHeight*k)}
-    const t=Math.round(performance.now()-this.t0);this.busy=true;this.c.getContext('2d').drawImage(vid,0,0,this.c.width,this.c.height);
-    this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push({b,t});if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.72)},
+const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // enregistrement des 30 dernières secondes de caméra, pour le support
+  grab(){if(this.busy||!vid.videoWidth)return;const t=Math.round(performance.now()-this.t0);if(t-(this.lt||-1e9)<95)return;this.lt=t; // 10 images/s
+    if(!this.c){ // on ne garde que la cible (recadrée), en 800 px max : ~20 Mo pour 30 s
+      const vw=vid.videoWidth,vh=vid.videoHeight;let x0=0,y0=0,x1=vw,y1=vh;
+      if(CAL.H){x0=1e9;y0=1e9;x1=-1;y1=-1;for(let a=0;a<360;a+=10){const[u,v]=board2img(235*Math.sin(a*D),-235*Math.cos(a*D));x0=Math.min(x0,u*vw);x1=Math.max(x1,u*vw);y0=Math.min(y0,v*vh);y1=Math.max(y1,v*vh)}
+        x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(vw,Math.ceil(x1));y1=Math.min(vh,Math.ceil(y1))}
+      const w=x1-x0,h=y1-y0,k=Math.min(1,800/Math.max(w,h));this.crop=[x0,y0,w,h,k,vw,vh];
+      this.c=document.createElement('canvas');this.c.width=Math.round(w*k);this.c.height=Math.round(h*k)}
+    const[cx0,cy0,cw,ch]=this.crop;this.busy=true;this.c.getContext('2d').drawImage(vid,cx0,cy0,cw,ch,0,0,this.c.width,this.c.height);
+    this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push({b,t});if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.7)},
   note(o){if(!this.on)return;o.t=Math.round(performance.now()-this.t0);this.log.push(o);if(this.log.length>400)this.log.shift()},
-  toggle(){this.on=!this.on;this.fr=[];this.log=[];this.t0=performance.now();this.ready=null;recUI()},
+  toggle(){this.on=!this.on;this.fr=[];this.log=[];this.c=null;this.lt=null;this.t0=performance.now();this.ready=null;recUI()},
   async save(){ // fige les 30 dernières secondes dans un .zip gardé sur le téléphone, puis propose « Partager »
     if(!this.fr.length)return;const fr=this.fr.slice(),log=this.log.slice(),b=$('#recSend');b.disabled=true;b.textContent='Préparation…';
-    try{const meta={v:1,when:new Date().toISOString(),cal:{pts:CAL.pts,H:CAL.H,th:CAL.th,vw:CAL.vw,vh:CAL.vh,k:CAL.k},size:[this.c.width,this.c.height],
+    try{const meta={v:1,when:new Date().toISOString(),cal:{pts:CAL.pts,H:CAL.H,th:CAL.th,vw:CAL.vw,vh:CAL.vh,k:CAL.k},size:[this.c.width,this.c.height],crop:this.crop,
         frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t})),log,
         visit:S?{mode:S.mode,visit:S.visit.map(d=>d.label)}:null,ua:navigator.userAgent};
       const files=[{name:'meta.json',data:new TextEncoder().encode(JSON.stringify(meta))}];
