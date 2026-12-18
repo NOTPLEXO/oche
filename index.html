@@ -1172,7 +1172,7 @@ const calSnap=()=>JSON.stringify({pts:CAL.pts,H:CAL.H,k:CAL.k,err:CAL.err,n:CAL.
 function pushCal(){calHist.push(calSnap());if(calHist.length>40)calHist.shift();$('#calUndo').disabled=false}
 function applyCal(o){CAL.pts=o.pts;CAL.H=o.H;CAL.k=o.k;CAL.err=o.err;CAL.n=o.n;calMode=o.mode||'auto';CAL.Hi=CAL.H?hinv(CAL.H):null;calcPose();Cam.buildMask();saveCal();calText();drawOv()}
 function calUndo(){if(calBusy||!calHist.length)return;applyCal(JSON.parse(calHist.pop()));$('#calUndo').disabled=!calHist.length}
-function calText(){
+function calText(){setTimeout(layoutCam,0);
   if(Cam.test)return;
   const t=!Cam.on?'Autorise la caméra pour commencer.'
     :calBusy?'Recherche de la cible…'
@@ -1335,9 +1335,9 @@ function layoutCam(){ // en partie : fenêtre vidéo moins haute, recadrée sur 
   const box=$('#camBox'),els=[vid,$('#ovl')];if(!box)return;
   const reset=()=>{box.style.height='';if(Cam.on&&vid.videoWidth)box.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight;for(const e of els)Object.assign(e.style,{left:'',top:'',width:'',height:'',right:'',bottom:''})};
   const vw=vid.videoWidth,vh=vid.videoHeight,Bw=box.clientWidth;
-  if(view!='play'||!Cam.on||!CAL.H||!vw||!Bw){reset();return}
+  if((view!='play'&&view!='cal')||!Cam.on||!vw||!Bw||(view=='play'&&!CAL.H)){reset();return} // en calibrage aussi : fenêtre basse, recadrée sur la cible
   const Hb=Math.round(Math.min(Bw*vh/vw,innerHeight*.4,Bw*.95));box.style.aspectRatio='auto';box.style.height=Hb+'px';
-  let x0=1,y0=1,x1=0,y1=0;for(let a=0;a<360;a+=15){const[u,v]=board2img(215*Math.sin(a*D),-215*Math.cos(a*D));x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}
+  let x0=1,y0=1,x1=0,y1=0;if(CAL.H){for(let a=0;a<360;a+=15){const[u,v]=board2img(215*Math.sin(a*D),-215*Math.cos(a*D));x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}}else{x0=0;x1=1;y0=.5-.5*Math.min(1,vw/vh);y1=1-y0} // pas encore calée : milieu de l'image
   let rw=(x1-x0)*vw,rh=(y1-y0)*vh;const t=Bw/Hb;if(rw/rh<t)rw=rh*t;else rh=rw/t;
   if(rw>vw){rw=vw;rh=rw/t}if(rh>vh){rh=vh;rw=rh*t}
   const cx=(x0+x1)/2*vw,cy=(y0+y1)/2*vh,rx=Math.max(0,Math.min(vw-rw,cx-rw/2)),ry=Math.max(0,Math.min(vh-rh,cy-rh/2)),k=Bw/rw;
