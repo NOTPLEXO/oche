@@ -77,6 +77,10 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .tile.sel::after{content:"✓";position:absolute;right:14px;bottom:12px;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:800}
 .box{background:var(--card);border-radius:26px;padding:18px}
 .box h3{display:flex;align-items:center;gap:12px;font:400 30px/1 var(--D);text-transform:uppercase;margin-bottom:14px}
+.box.fd h3{cursor:pointer;user-select:none;-webkit-user-select:none}.box.fd h3 .chev{width:26px;height:26px;flex:none;color:var(--mute);transition:transform .2s;margin-inline-start:6px}
+.box.fd.fold h3{margin-bottom:0}.box.fd.fold h3 .chev{transform:rotate(-90deg)}.box.fd.fold>*:not(h3){display:none!important}
+.box.fd h3{flex-wrap:wrap;row-gap:6px}.box.fd h3 .chev{margin-inline-start:auto}.box.fd h3 .cnt~.chev{margin-inline-start:6px}
+.box h3 .sum{flex-basis:100%;padding-inline-start:36px;font:600 14px Inter,sans-serif;color:var(--lime);text-transform:none;line-height:1.3}.box h3 .sum:empty,.box.fd:not(.fold) h3 .sum{display:none}
 .box h3 .cnt{margin-inline-start:auto;font:600 15px Inter,sans-serif;color:var(--mute);text-transform:none}
 .opt{margin-bottom:14px}
 .opt>label{display:block;font-weight:600;font-size:15px;margin:0 2px 8px}
@@ -1439,10 +1443,22 @@ $('#zoom').addEventListener('input',async e=>{const v=+e.target.value;$('#zoomV'
 $('#lockExp').addEventListener('change',e=>{if(Cam.on)Cam.lock(e.target.checked)});
 
 /* ---------- lobby ---------- */
+// encadrés de l'accueil repliables : on touche le titre pour ouvrir / ranger (mémorisé)
+const FOLD=Object.assign({lb:1,set:1},load('oche.fold')||{});
+function foldSums(){$$('#vHome .box.fd').forEach(b=>{const s=b.querySelector('h3 .sum');if(!s)return;
+  s.textContent=b.dataset.fk=='lb'?'':[...b.querySelectorAll('.seg button.sel')].map(x=>{const v=x.textContent.trim(),l=((x.closest('.opt')||{}).querySelector?.('label')||{}).textContent||'';
+    return /^(Entrée|Sortie)/.test(l)?l.split(' ')[0]+' '+v.toLowerCase():/manche/i.test(l)?(v=='1'?'':v+' manches'):v}).filter(Boolean).join(' · ')})}
+function initFold(){$$('#vHome .box').forEach((b,i)=>{const k=['pl','lb','set','cnt'][i];if(!k)return;b.dataset.fk=k;b.classList.add('fd');const h=b.querySelector('h3');
+  h.setAttribute('role','button');h.tabIndex=0;const sum=document.createElement('span');sum.className='sum';
+  h.insertAdjacentHTML('beforeend','<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>');h.appendChild(sum);
+  const set=f=>{b.classList.toggle('fold',!!f);h.setAttribute('aria-expanded',!f);FOLD[k]=f?1:0;store('oche.fold',FOLD);foldSums()};set(FOLD[k]);
+  h.addEventListener('click',e=>{if(e.target.closest('button,input'))return;set(!b.classList.contains('fold'))});
+  h.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();set(!b.classList.contains('fold'))}});
+  b.addEventListener('click',()=>setTimeout(foldSums,0))})}
 function drawHome(){
   if(C.game=='capital'&&!C.half)C.half='up';
   $('#tiles').innerHTML=Object.entries(GAMES).map(([k,g])=>`<button class="tile ${k}${C.game==k?' sel':''}" data-g="${k}">${g.ico}<b>${g.name}</b><span>${g.desc}</span></button>`).join('');
-  const g=GAMES[C.game];$('#setTitle').textContent='Paramètres '+g.name;
+  const g=GAMES[C.game];$('#setTitle').textContent='Paramètres '+g.name;setTimeout(foldSums,0);
   $('#settings').innerHTML=g.opts.map(o=>`<div class="opt"><label>${o.l}</label><div class="seg" data-k="${o.k}">${o.v.map(([v,l])=>`<button data-v="${v}" class="${C[o.k]==v?'sel':''}">${l}</button>`).join('')}</div></div>`).join('');
   $('#plist').innerHTML=C.names.map((n,i)=>`<div class="av"><span class="disc" style="background:${PAL[i%PAL.length]}">${esc(ini(n))}</span>${C.names.length>1?`<button class="rm" data-rm="${i}" aria-label="Retirer ${esc(n)}">✕</button>`:''}<input data-i="${i}" value="${esc(n)}" maxlength="16" aria-label="Nom du joueur ${i+1}"><span class="wb${lbPlayer(n)?'':' nw'}">${wbHtml(n)}</span></div>`).join('')+(C.names.length<8?'<button class="add" data-add="1"><i>+</i>Ajouter</button>':'');
   $('#pcount').textContent=C.names.length+' / 8';
@@ -1513,7 +1529,7 @@ const sc=load(KEY+'.c');if(sc)C={...C,...sc};
 const cal=load('oche.cal2');if(cal)Object.assign(CAL,cal);
 $('#sens').value=CAL.th;$('#sensV').textContent=CAL.th;
 if(load(KEY+'.v')){voice=true;$('#voice').setAttribute('aria-pressed','true')}$('#vwave').style.opacity=voice?1:.15;
-if(!CAL.H)computeCal();else{CAL.Hi=hinv(CAL.H);calcPose()}Cam.setStatus('off');goHome();
+if(!CAL.H)computeCal();else{CAL.Hi=hinv(CAL.H);calcPose()}Cam.setStatus('off');initFold();goHome();
 }
 </script>
 </body>
