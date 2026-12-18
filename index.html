@@ -39,7 +39,7 @@ h2,h3{margin:0}
 </style>
 </head>
 <body>
-<button id="recSend" hidden>● Envoyer les 30 dernières secondes</button>
+<button id="recSend" hidden>● Garder les 30 dernières secondes</button>
 
 <style>
 header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg),rgb(15 21 18/.85));backdrop-filter:blur(8px);padding-top:env(safe-area-inset-top)}
@@ -175,6 +175,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
       <div class="row"><button id="calTest" aria-pressed="false">Tester la détection</button><button id="calManual">Placer 4 points à la main</button><button id="calDiag">Photo pour le support</button><button id="calRec">Enregistrer pour le support</button><button id="calBack">Retour au menu</button></div>
       <label class="rng" id="zoomRow" hidden>Zoom <input type="range" id="zoom"><span id="zoomV"></span></label>
       <label class="rng">Sensibilité <input type="range" id="sens" min="10" max="50" step="1"><span id="sensV"></span></label>
+      <div class="clips"><b>Clips pour le support</b><div id="clipList"></div></div>
       <label class="chk2"><input type="checkbox" id="lockExp" checked> Bloquer l'exposition (si le téléphone le permet)</label>
       <ul>
         <li>Téléphone <b>en biais</b> (30–60°), à 40–80 cm, objectif 1×, cible entière dans l'image.</li>
@@ -241,6 +242,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .keys button:active{background:var(--card2)}
 .keys .wide{grid-column:span 5;font:400 24px var(--D)}.keys .miss{grid-column:span 3;font:700 17px Inter,sans-serif}
 .ctlrow{display:flex;justify-content:center;margin-top:12px}
+#recSend.ok{background:#22c55e;color:#062}.clips{margin:12px 0}.clip{display:flex;gap:8px;align-items:center;margin-top:6px}.clip span{flex:1;font-size:14px}.clip button{min-height:40px;padding:0 12px}
 #recSend{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:60;min-height:40px;padding:0 14px;border-radius:20px;background:#e0263b;color:#fff;border:0;font:700 14px Inter,sans-serif;box-shadow:0 4px 14px #0006}
 #miss{min-height:58px;min-width:220px;background:transparent;border:2px solid #7d8cff;color:#a9b2ff;font-size:19px}
 .dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:4px;background:#000;padding:6px;border-radius:999px;box-shadow:0 12px 34px rgb(0 0 0/.55)}
@@ -423,6 +425,7 @@ function visitTotal(){
 }
 function throwDart(n,m,xy,src,unsure){
   if(!S||S.pending||S.done)return false;
+  REC.note({ev:'throw',n,m,src:src||'main'});
   hist.push(JSON.stringify(S));
   const p=cp(),v=n==25?(m==2?50:25):n*m;
   const d={n,m,v,label:label(n,m),xy:xy||spot(n,m),cam:src=='cam',unsure:!!unsure};
@@ -488,7 +491,7 @@ function legWon(p){
   save();render();showResult();
 }
 function nextLeg(){S.legStarter=(S.legStarter+1)%S.players.length;S.leg++;resetLeg();Cam.marks=[];hideOv();save();render()}
-function undo(){if(!hist.length)return;if(timer){clearTimeout(timer);timer=null}const wasDone=S.done&&S.mid;S=JSON.parse(hist.pop());if(wasDone&&!S.done)unrecord(S.mid);hideOv();save();render()}
+function undo(){if(!hist.length)return;REC.note({ev:'undo'});if(timer){clearTimeout(timer);timer=null}const wasDone=S.done&&S.mid;S=JSON.parse(hist.pop());if(wasDone&&!S.done)unrecord(S.mid);hideOv();save();render()}
 function endTurn(){
   if(!S||S.done)return;
   if(S.pending){nextPlayer();Cam.rebase();return}
@@ -851,14 +854,47 @@ async function trackCal(force,onlyIfOff){
 }
 
 /* ---------- moteur caméra ---------- */
-const REC={on:false,fr:[],busy:false,c:null,max:450, // enregistrement des 30 dernières secondes de caméra, pour le support
+const REC={on:false,fr:[],busy:false,c:null,max:450,log:[],t0:0,ready:null, // enregistrement des 30 dernières secondes de caméra, pour le support
   grab(){if(this.busy||!vid.videoWidth)return;if(!this.c){const k=Math.min(1,1280/vid.videoWidth);this.c=document.createElement('canvas');this.c.width=Math.round(vid.videoWidth*k);this.c.height=Math.round(vid.videoHeight*k)}
-    this.busy=true;this.c.getContext('2d').drawImage(vid,0,0,this.c.width,this.c.height);this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push(b);if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.72)},
-  toggle(){this.on=!this.on;if(!this.on){this.fr=[]}recUI()},
-  async send(){if(!this.fr.length)return;const f=new File(this.fr.slice(),'oche-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.mjpeg',{type:'application/octet-stream'});
-    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Oche — enregistrement'});return}}catch(e){if(e.name=='AbortError')return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}};
-function recUI(){const b=$('#calRec');if(b)b.textContent=REC.on?'Arrêter l\'enregistrement':'Enregistrer pour le support';const f=$('#recSend');if(f)f.hidden=!REC.on}
+    const t=Math.round(performance.now()-this.t0);this.busy=true;this.c.getContext('2d').drawImage(vid,0,0,this.c.width,this.c.height);
+    this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push({b,t});if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.72)},
+  note(o){if(!this.on)return;o.t=Math.round(performance.now()-this.t0);this.log.push(o);if(this.log.length>400)this.log.shift()},
+  toggle(){this.on=!this.on;this.fr=[];this.log=[];this.t0=performance.now();this.ready=null;recUI()},
+  async save(){ // fige les 30 dernières secondes dans un .zip gardé sur le téléphone, puis propose « Partager »
+    if(!this.fr.length)return;const fr=this.fr.slice(),log=this.log.slice(),b=$('#recSend');b.disabled=true;b.textContent='Préparation…';
+    try{const meta={v:1,when:new Date().toISOString(),cal:{pts:CAL.pts,H:CAL.H,th:CAL.th,vw:CAL.vw,vh:CAL.vh,k:CAL.k},size:[this.c.width,this.c.height],
+        frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t})),log,
+        visit:S?{mode:S.mode,visit:S.visit.map(d=>d.label)}:null,ua:navigator.userAgent};
+      const files=[{name:'meta.json',data:new TextEncoder().encode(JSON.stringify(meta))}];
+      for(let i=0;i<fr.length;i++)files.push({name:'frames/'+meta.frames[i].f,data:new Uint8Array(await fr[i].b.arrayBuffer())});
+      const name='oche-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.zip',blob=zipStore(files);
+      await clipDB.put({name,blob,when:Date.now(),n:fr.length});this.ready=new File([blob],name,{type:'application/zip'});
+      b.textContent='📤 Partager le clip ('+Math.round(blob.size/1e6)+' Mo)';b.classList.add('ok')}
+    catch(e){b.textContent='Échec : '+e.message}
+    b.disabled=false;listClips()},
+  async share(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return true}}catch(e){if(e.name=='AbortError')return false}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000);return true},
+  async press(){const b=$('#recSend');if(this.ready){const f=this.ready;await this.share(f);this.ready=null;b.classList.remove('ok');b.textContent='● Garder les 30 dernières secondes';return}await this.save()}};
+function zipStore(files){ // .zip sans compression (les jpg sont déjà compressés)
+  const T=zipStore.T||(zipStore.T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})());
+  const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=T[(c^d[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+  const parts=[],cen=[];let off=0;const enc=new TextEncoder();
+  for(const f of files){const nm=enc.encode(f.name),c=crc(f.data),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,c,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,f.data);const ce=new DataView(new ArrayBuffer(46));
+    ce.setUint32(0,0x02014b50,true);ce.setUint16(4,20,true);ce.setUint16(6,20,true);ce.setUint32(16,c,true);ce.setUint32(20,f.data.length,true);ce.setUint32(24,f.data.length,true);ce.setUint16(28,nm.length,true);ce.setUint32(42,off,true);
+    cen.push(ce.buffer,nm);off+=30+nm.length+f.data.length}
+  const cl=cen.reduce((a,x)=>a+(x.byteLength||x.length),0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'})}
+const clipDB={db:null, // les clips restent sur le téléphone (même après fermeture de l'appli) jusqu'à ce qu'on les supprime
+  open(){return this.db?Promise.resolve(this.db):new Promise((ok,ko)=>{const r=indexedDB.open('oche-clips',1);r.onupgradeneeded=()=>r.result.createObjectStore('c',{keyPath:'name'});r.onsuccess=()=>{this.db=r.result;ok(this.db)};r.onerror=()=>ko(r.error)})},
+  async tx(mode,fn){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction('c',mode),st=t.objectStore('c'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})},
+  put(o){return this.tx('readwrite',s=>s.put(o))},all(){return this.tx('readonly',s=>s.getAll())},del(n){return this.tx('readwrite',s=>s.delete(n))}};
+let clipCache=[];
+async function listClips(){const el=$('#clipList');if(!el)return;try{clipCache=(await clipDB.all()).sort((a,b)=>b.when-a.when)}catch(e){clipCache=[]}
+  el.innerHTML=clipCache.length?clipCache.map((c,i)=>`<div class="clip"><span>${new Date(c.when).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${Math.round(c.blob.size/1e6)} Mo</span><button data-share="${i}">Partager</button><button data-del="${i}" aria-label="Supprimer">✕</button></div>`).join(''):'<p class="note">Aucun clip gardé pour l\'instant.</p>'}
+function recUI(){const b=$('#calRec');if(b)b.textContent=REC.on?'Arrêter l\'enregistrement':'Enregistrer pour le support';const f=$('#recSend');if(f){f.hidden=!REC.on;f.classList.remove('ok');f.textContent='● Garder les 30 dernières secondes'}}
 const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:null,base:null,empty:null,fBase:null,mask:null,bArea:0,
   moving:false,stable:0,idle:0,n:0,marks:[],blob:null,line:null,test:false,status:'off',iv:null,wl:null,ref:null,refPts:null,sh:[0,0],dmask:null,dCount:0,
   async start(){
@@ -1067,6 +1103,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     {const m=new Uint8Array(W*this.H),Rr=5;for(const i of d.big){const x=i%W,y=(i/W)|0;for(let yy=Math.max(0,y-Rr);yy<=Math.min(this.H-1,y+Rr);yy++)for(let xx=Math.max(0,x-Rr);xx<=Math.min(W-1,x+Rr);xx++)m[yy*W+xx]=1}(this.hits=this.hits||[]).push({m,t:Date.now()})}(this.hitsMM=this.hitsMM||[]).push([bx,by]);this.lastLbl=label(sc.n,sc.m);
     this.n++;this.marks.push(r.tip);this.blob=d.big;this.line=r.line;if(this.dmask){for(const i of d.big)if(!this.dmask[i]){this.dmask[i]=1;this.dCount++}}
     st='done';this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
+    REC.note({ev:'dart',lbl:label(sc.n,sc.m),tip:r.tip,line:r.line,mm:[bx,by],wire:wd,area:d.big.length,pass});
     if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
     else if(view=='play'&&S&&S.input=='cam')throwDart(sc.n,sc.m,realToDisp(bx,by),'cam',un);
     if(this.n>=3||this.test||(S&&S.pending))break;
@@ -1130,7 +1167,7 @@ const Cam={on:false,stream:null,track:null,W:480,H:270,cx:null,fcx:null,prev:nul
     const ex=mx+ax*fe,ey=my+ay*fe;
     return{tip,line:[tip,[(ex+.5)/W,(ey+.5)/H]]};
   },
-  setStatus(s,extra){
+  setStatus(s,extra){if(s!=this.status)REC.note({ev:'st',s});
     this.status=s;
     const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',track:'Recalage…',pull:'Retrait des fléchettes…',tracked:'Cible recalée',lost:'Cible perdue : recalibre',dart:'Fléchette : '+(extra||'')}[s];
     for(const el of[$('#hdrPill'),$('#homePill')]){el.textContent=txt;el.className='pill '+s}
@@ -1371,7 +1408,11 @@ async function openCal(back){
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
 $('#calAuto').addEventListener('click',()=>autoDetect());
-$('#calDiag').addEventListener('click',diagPhoto);$('#calRec').addEventListener('click',()=>REC.toggle());$('#recSend').addEventListener('click',()=>REC.send());
+$('#calDiag').addEventListener('click',diagPhoto);$('#calRec').addEventListener('click',()=>REC.toggle());$('#recSend').addEventListener('click',()=>REC.press());
+$('#clipList').addEventListener('click',async e=>{const s=e.target.dataset.share,d=e.target.dataset.del;
+  if(s!=null){const c=clipCache[+s];if(c)REC.share(new File([c.blob],c.name,{type:'application/zip'}))}
+  if(d!=null){const c=clipCache[+d];if(c&&confirm('Supprimer ce clip ?')){await clipDB.del(c.name);listClips()}}});
+document.querySelector('details.tips').addEventListener('toggle',listClips);
 $('#calRotL').addEventListener('click',()=>rotateCal(-1));
 $('#calRotR').addEventListener('click',()=>rotateCal(1));
 $('#calUndo').addEventListener('click',calUndo);
