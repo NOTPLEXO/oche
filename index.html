@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -160,6 +160,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
 .cam{position:relative;width:100%;background:#000;border-radius:22px;overflow:hidden;aspect-ratio:16/9}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .cam canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+html,body,*{touch-action:manipulation} /* pas de zoom au double tap quand on saisit vite ses fléchettes */
 .cam.calib canvas{pointer-events:auto;touch-action:none;cursor:crosshair}
 .cam .msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:20px;font-size:15px}
 .rng{display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}
@@ -382,6 +383,28 @@ function capEval(r,v){ // {ok, pts} pour une volée à l'épreuve r
     case 'bull':{const p=v.filter(d=>d.n==25).reduce((a,d)=>a+d.v,0);return{ok:p>0,pts:p}}
   }}
 
+function capHint(r,v){ // aide en cours de volée : ce qu'il reste à faire, sans calcul de tête
+  const left=3-v.length,sum=v.reduce((a,d)=>a+d.v,0),nums=v.filter(d=>d.n&&d.n!=25).map(d=>d.n),fl=k=>k+' fléchette'+(k>1?'s':'');
+  const need=(xs)=>xs.length?xs.join(' ou '):null;
+  switch(r.t){
+    case 'cap':return `Capital en cours : ${sum}`;
+    case 'n':{const p=v.filter(d=>d.n==r.n).reduce((a,d)=>a+d.v,0);return p?`${p} point${p>1?'s':''} sur le ${r.n}`+(left?` · encore ${fl(left)}`:''):`Toujours rien sur le ${r.n}`+(left?` · encore ${fl(left)}`:' : capital divisé par 2')}
+    case '57':{const m=57-sum;if(m==0)return '57 pile ! Appuie sur Valider';if(m<0)return `${sum} : 57 dépassé de ${-m}, c'est raté`;
+      return left?`Il te manque ${m} pour faire 57 · ${fl(left)}`:`${sum} : il manquait ${m}`}
+    case 'seq':case 'adj':{const ok=c=>r.t=='seq'?Math.max(...c)-Math.min(...c)==2:(()=>{const ix=c.map(n=>ORDER.indexOf(n));return ix.some(a=>[1,2].every(k=>ix.includes((a+k)%20)))})();
+      if(nums.length>=3)return capEval(r,v).ok?`C'est bon : ${sum} points`:'Raté : pas de suite';
+      const d=[...new Set(nums)];if(d.length<nums.length)return 'Même numéro deux fois : c\'est raté';
+      if(!d.length)return r.h;
+      if(d.length==1){const c=[];for(let x=1;x<=20;x++)for(let y=x+1;y<=20;y++)if(x!=d[0]&&y!=d[0]&&ok([d[0],x,y]))c.push(x,y);const u=[...new Set(c)].sort((a,b)=>a-b);
+        return u.length?`Avec le ${d[0]}, joue ${need(u)}`:'Plus possible'}
+      const c=[];for(let x=1;x<=20;x++)if(!d.includes(x)&&ok([...d,x]))c.push(x);return c.length?`Il te faut le ${need(c)}`:'Plus possible : c\'est raté'}
+    case 'col':{const N={B:'blanc',N:'noir',R:'rouge',V:'vert'},have=[...new Set(v.map(d=>colorOf(d.n,d.m)).filter(Boolean))],rest=Object.keys(N).filter(k=>!have.includes(k)).map(k=>N[k]);
+      if(have.length>=3)return `C'est bon : ${sum} points`;if(have.length<v.length)return 'Même couleur deux fois : c\'est raté';
+      return `Déjà : ${have.map(k=>N[k]).join(', ')||'rien'} · il te faut ${3-have.length} couleur${3-have.length>1?'s':''} parmi ${rest.join(', ')}`}
+    case 'tri':return v.some(d=>d.m==3)?`Triple fait : ${sum} points`:left?`Pas encore de triple · encore ${fl(left)}`:'Pas de triple : capital divisé par 2';
+    case 'dbl':return v.some(d=>d.m==2)?`Double fait : ${sum} points`:left?`Pas encore de double · encore ${fl(left)}`:'Pas de double : capital divisé par 2';
+    case 'bull':{const p=v.filter(d=>d.n==25).reduce((a,d)=>a+d.v,0);return p?`${p} points au centre`:left?`Toujours rien au centre · encore ${fl(left)}`:'Rien au centre : capital divisé par 2'}
+  }return r.h}
 /* ---------- cible ---------- */
 function arc(r1,r2,a1,a2){const[a,b]=P(r2,a1),[c,d]=P(r2,a2),[e,f]=P(r1,a2),[g,h]=P(r1,a1);return `M${a} ${b}A${r2} ${r2} 0 0 1 ${c} ${d}L${e} ${f}A${r1} ${r1} 0 0 0 ${g} ${h}Z`}
 function drawBoard(){
@@ -573,7 +596,7 @@ function render(){
   else if(!S.pending&&!S.done){
     if(S.mode=='x01'&&p.opened){const co=checkout(p.score,3-v.length,S.out);if(co&&(S.out=='straight'||p.score<=170))h='Finish : '+co.join(' · ')}
     else if(S.mode=='x01')h=S.in=='double'?'Touche un double pour commencer':'Touche un double ou un triple pour commencer';
-    else if(S.mode=='capital')h=CAP[S.round].h;
+    else if(S.mode=='capital')h=v.length?capHint(CAP[S.round],v):CAP[S.round].h;
     else if(S.mode=='shanghai'){const t=S.round+1,got=[1,2,3].filter(k=>v.some(x=>x.n==t&&x.m==k));h=`Vise le ${t}`+(got.length?` · déjà : ${got.map(k=>['','simple','double','triple'][k]).join(', ')}`:' · simple + double + triple = Shanghai !')}
     else if(S.mode=='killer'){const ts=S.players.filter(o=>o!==p&&!o.out).map(o=>o.kn).sort((a,b)=>a-b);
       h=!p.killer?(S.kmode=='double'?`Ton numéro : ${p.kn}. Touche le double ${p.kn} pour devenir killer`:`Ton numéro : ${p.kn}. Encore ${3-p.km} marque${3-p.km>1?'s':''} sur le ${p.kn} pour devenir killer`)
@@ -1564,6 +1587,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='
 new ResizeObserver(drawOv).observe($('#camBox'));
 
 /* ---------- démarrage ---------- */
+document.addEventListener('dblclick',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()},{passive:false});
 window.__oche={throwDart:(...a)=>throwDart(...a),nextPlayer:()=>nextPlayer(),getS:()=>S,Mic,parseCall,bullCandidates,trackCal,Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
 drawBoard();
 const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
