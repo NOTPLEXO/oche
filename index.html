@@ -1022,7 +1022,7 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
 const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
   add(g,t){if(this.busy||this.sending)return;this.busy=true;g.cx.canvas.toBlob(b=>{this.busy=false;if(b)this.fr.push({b,t:Math.round(t),g});while(this.fr.length&&this.fr[0].t<t-15300)this.fr.shift()},'image/jpeg',.75)},
   note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-60000||this.log.length>500))this.log.shift()},
-  info(){return{when:new Date().toISOString(),app:'27',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
+  info(){return{when:new Date().toISOString(),app:'28',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
   async video(){const fr=this.fr.slice(),log=this.log.slice();if(!fr.length)throw new Error('vide');
     const gs=[...new Set(fr.map(f=>f.g))],m=g=>({crop:[g.x0,g.y0,g.w,g.h,g.k,g.vw,g.vh],size:[g.W,g.H],cal:{...g.cal,vw:g.vw,vh:g.vh}}),L=m(gs[gs.length-1]);
     const meta={v:2,...this.info(),...L,geos:gs.map(m),frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t,g:gs.indexOf(f.g)})),log};
@@ -1443,7 +1443,7 @@ const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:
     if(e.type=='takeout'){this.pre=false;this.takeout();return}
     if(e.type=='absorb')this.pre=!!(S&&(S.visit.length||S.pending)); // l'œil a oublié les fléchettes : leur retrait reste surveillé
     if(e.type!='dart'){if(e.type=='ignored'||e.type=='absorb')REC.note({ev:e.type,px:e.px});return}
-    const tip=this.norm(e.tip),end=this.norm(e.end),[bx,by]=toTrue(e.mm[0],e.mm[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=(sc.n?wd<1.4:Math.hypot(bx,by)<172)||e.conf<(sc.n?.1:.05);if(!sc.n&&e.conf<.2){REC.note({ev:'flou',conf:e.conf});return} // trop flou pour affirmer que c'est raté : compté au retrait
+    const tip=this.norm(e.tip),end=this.norm(e.end),[bx,by]=toTrue(e.mm[0],e.mm[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=(sc.n?wd<1.4:Math.hypot(bx,by)<172)||e.conf<(sc.n?.1:.05);// hors cible : « Raté » annoncé tout de suite, même si la pointe est floue (le moteur a déjà vérifié qu'elle reste plantée)
     REC.note({ev:'dart',lbl:label(sc.n,sc.m),tip,line:[tip,end],raw:e.mm.map(v=>+v.toFixed(1)),mm:[bx,by],wire:wd,len:e.len,conf:e.conf});this.line=[tip,end];this.dartT=performance.now();
     this.remT=0;this.marks.push(tip);this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
     if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
