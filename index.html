@@ -269,6 +269,11 @@ html,body,*{touch-action:manipulation} /* pas de zoom au double tap quand on sai
 .dock button{transition:background .2s,color .2s}#recal{color:var(--lime)}#recal.ok{background:#1d9a52;color:#fff}#recal.ko{background:#e5484d;color:#fff}
 #recal.busy .arr{transform-origin:12px 12px;animation:rcl .8s linear infinite}@keyframes rcl{to{transform:rotate(360deg)}}
 @media(max-width:400px){.dock button{min-width:72px}}
+.hassup::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 74px);background:linear-gradient(transparent,#0b0d0b 55%);z-index:3;pointer-events:none}
+.sup{position:fixed;left:0;right:0;bottom:max(2px,calc(env(safe-area-inset-bottom) - 12px));z-index:4;display:flex;justify-content:center;align-items:center;gap:6px;font-size:13px;color:#8d988f}
+.sup button{min-height:40px;padding:0 12px;background:transparent;color:#aeb9b1;border:0;font:600 13px Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#55605a}
+.sup button.ok{color:var(--lime)}.sup button.ko{color:#ff8a8d}
+.hassup .dock{bottom:calc(max(2px,env(safe-area-inset-bottom) - 12px) + 44px)}.hassup .game{padding-bottom:160px}
 #camSlot{margin-bottom:4px}
 /* effets */
 .fx{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none}
@@ -308,6 +313,7 @@ html,body,*{touch-action:manipulation} /* pas de zoom au double tap quand on sai
   <button id="recal" hidden aria-label="Recaler la caméra sur la cible"><svg class="ic" viewBox="0 0 24 24"><g class="arr"><path d="M20.5 12a8.5 8.5 0 0 1-15.2 5.2M3.5 12a8.5 8.5 0 0 1 15.2-5.2"/><path d="M19 2.8v4.2h-4.2M5 21.2V17h4.2"/></g><circle cx="12" cy="12" r="2.6"/></svg></button>
   <button id="mic" aria-label="Annoncer à la voix" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
 </nav>
+<div class="sup" id="sup" hidden><span>Une erreur ?</span><button id="supV">Vidéo 15 s</button><button id="supP">Photo</button></div>
 </section>
 
 <div id="store" hidden>
@@ -554,7 +560,7 @@ function legWon(p){
   say(S.done?'Victoire, '+p.name:'Manche pour '+p.name);
   save();render();showResult();
 }
-function nextLeg(){Cam.offT=0;S.legStarter=(S.legStarter+1)%S.players.length;S.leg++;resetLeg();Cam.marks=[];hideOv();save();render()}
+function nextLeg(){S.legStarter=(S.legStarter+1)%S.players.length;S.leg++;resetLeg();Cam.marks=[];hideOv();save();render()}
 function undo(){if(!hist.length)return;REC.note({ev:'undo'});if(timer){clearTimeout(timer);timer=null}const wasDone=S.done&&S.mid;S=JSON.parse(hist.pop());if(wasDone&&!S.done)unrecord(S.mid);hideOv();save();render()}
 function endTurn(){
   if(!S||S.done)return;
@@ -793,11 +799,45 @@ function proj3(X,Y,Z){const p=CAL.pose,[cx,cy]=ctr(),v=[0,1,2].map(i=>X*p.r1[i]+
 function dartDir(bx,by){if(!CAL.pose)return null;const a=proj3(bx,by,0),b=proj3(bx,by,CAL.pose.nz*60);return a&&b?[b[0]-a[0],b[1]-a[1]]:null}
 function wireDist(x,y){const r=Math.hypot(x,y);let m=Math.min(...[6.35,15.9,98.2,107,161,170].map(b=>Math.abs(r-b)));
   if(r>15.9&&r<172){let a=Math.atan2(x,-y)/D;if(a<0)a+=360;const q=(a+9)%18;m=Math.min(m,r*Math.sin(Math.min(q,18-q)*D))}return m}
-function computeCal(){
+/* ---------- les vrais fils ---------- */
+// une cible réelle n'est jamais parfaitement régulière : on repère chaque fil dans l'image et on compte par rapport à lui
+// position des vrais fils : L(X,Y)=luminance au point (mm). Renvoie des décalages (mm) par rapport à la grille idéale
+function findWires(L){
+  const D=Math.PI/180,rad=[],ring=[];
+  // rayons : passage noir -> fil brillant ; le côté noir alterne d'un secteur à l'autre
+  for(let i=0;i<20;i++){const t=(i*18-9)*D,sg=i%2?-1:1,S=Math.sin(t),C=Math.cos(t); // secteur i (sens horaire) noir si i pair
+    const rs=[];for(let r=22;r<=159;r+=2.2)if(r<94||r>112)rs.push(r);
+    const M=rs.map(r=>{const o=[];for(let q=-28;q<=28;q++){const d=q*.25;o.push(L(r*S+d*C,-r*C+d*S))}return o});
+    let best=[-1e9];for(let A=-18;A<=18;A++)for(let B=-18;B<=18;B++){if(Math.abs(A-B)>14)continue;let s=0;for(let k=0;k<rs.length;k++){const j=Math.round(A+(B-A)*(rs[k]-22)/137)+28,v=(M[k][j-3*sg]-M[k][j+3*sg])+.35*(M[k][j-1*sg]-M[k][j+5*sg]);s+=v<-25?-25:v>70?70:v}s/=rs.length;if(s>best[0])best=[s,A*.25,B*.25]}
+    const w=-.55*sg;rad.push([best[1]+w,best[2]+w,best[0]])}
+  for(const r of[98.2,107,161,170]){const o=[];for(let i=0;i<20;i++){let best=[-1e9,0];if(r<170&&i%2){o.push([0,0]);continue}
+      const M=[];for(let u=-7;u<=7;u++){const t=(i*18+u)*D,p=[];for(let q=-28;q<=28;q++)p.push(L((r+q*.25)*Math.sin(t),-(r+q*.25)*Math.cos(t)));M.push(p)}
+      for(let d=-14;d<=14;d++){let s=0;for(const p of M){const c=p[d+28],v=c-Math.max(p[d+28-7],p[d+28+7]);s+=v<-15?-15:v>45?45:v}s/=M.length;if(s>best[0])best=[s,d*.25]}
+      o.push([best[1],best[0]])}ring.push(o)}
+  return{rad,ring}}
+// lissage : on garde la mesure de chaque fil si elle est nette et cohérente avec ses voisins, sinon la tendance générale
+function fourier(v,w,K){const n=2*K+1,A=[...Array(n)].map(()=>Array(n+1).fill(0));v.forEach((y,i)=>{if(!w[i])return;const t=i*Math.PI/10,b=[1];for(let k=1;k<=K;k++)b.push(Math.cos(k*t),Math.sin(k*t));for(let p=0;p<n;p++){for(let q=0;q<n;q++)A[p][q]+=w[i]*b[p]*b[q];A[p][n]+=w[i]*b[p]*y}});
+  for(let p=0;p<n;p++){A[p][p]+=1e-3;for(let r=0;r<n;r++){if(r==p)continue;const f=A[r][p]/A[p][p];for(let q=p;q<=n;q++)A[r][q]-=f*A[p][q]}}const c=A.map((r,p)=>r[n]/r[p]);
+  return i=>{const t=i*Math.PI/10;let s=c[0];for(let k=1;k<=K;k++)s+=c[2*k-1]*Math.cos(k*t)+c[2*k]*Math.sin(k*t);return s}}
+function robust(v,w){let ww=w.slice(),f;for(let it=0;it<6;it++){f=fourier(v,ww,2);ww=w.map((x,i)=>{const e=Math.abs(v[i]-f(i));return e<.7?x:e<1.6?x*.4:0})}return v.map((y,i)=>ww[i]>=w[i]*.99&&w[i]?y*.85+f(i)*.15:ww[i]?y*.4+f(i)*.6:f(i))}
+function makeFix(m){const ok=m.rad.filter(r=>r[2]>12).length,w=m.rad.map(r=>r[2]>12?1:0);if(ok<13)return null;
+  return{a:robust(m.rad.map(r=>r[0]),w),b:robust(m.rad.map(r=>r[1]),w),r:m.ring.map(o=>{const w=o.map(q=>q[1]>3?1:0);return w.reduce((a,b)=>a+b,0)<6?Array(20).fill(0):robust(o.map(q=>q[0]),w)})}}
+const FR=[98.2,107,161,170];
+function fixAt(x,y){const F=CAL.fix;if(!F)return null;const r=Math.hypot(x,y);if(r<1)return null;let t=Math.atan2(x,-y)/D;if(t<0)t+=360;
+  const u=((t+9)%360)/18,i=Math.floor(u)%20,f=u-Math.floor(u),j=(i+1)%20,q=(Math.max(14,Math.min(172,r))-22)/137,o=k=>F.a[k]+(F.b[k]-F.a[k])*q,d=o(i)*(1-f)+o(j)*f;
+  const v=(t%360)/18,m=Math.floor(v)%20,g=v-Math.floor(v),R=F.r.map(z=>z[m]*(1-g)+z[(m+1)%20]*g);let e;
+  if(r<=16)e=0;else if(r<=98.2)e=R[0]*(r-16)/82.2;else if(r>=170)e=R[3];else{let k=0;while(r>FR[k+1])k++;const w=(r-FR[k])/(FR[k+1]-FR[k]);e=R[k]*(1-w)+R[k+1]*w}
+  return{r,t:t*D,d,e}}
+function toTrue(x,y){const o=fixAt(x,y);if(!o)return[x,y];const t=o.t-o.d/Math.max(14,o.r),r=Math.max(0,o.r-o.e);return[r*Math.sin(t),-r*Math.cos(t)]} // mesuré -> cible idéale
+function fromTrue(x,y){const o=fixAt(x,y);if(!o)return[x,y];const t=o.t+o.d/Math.max(14,o.r),r=o.r+o.e;return[r*Math.sin(t),-r*Math.cos(t)]}
+function computeFix(img,live){if(!CAL.H)return false;const W=img.width,H=img.height,p=img.data;
+  const L=(X,Y)=>{let q=board2img(X,Y);if(live)q=Cam.live(q);const x=q[0]*W-.5,y=q[1]*H-.5;if(x<1||y<1||x>=W-2||y>=H-2)return 0;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=(y0*W+x0)*4,w=W*4,g=k=>(p[k]+p[k+1]+p[k+2])/3;return(g(i)*(1-fx)+g(i+4)*fx)*(1-fy)+(g(i+w)*(1-fx)+g(i+w+4)*fx)*fy};
+  const f=makeFix(findWires(L));if(f)CAL.fix=f;return!!f}
+function computeCal(){CAL.fix=null;
   if(CAL.pts.length==4){CAL.k=0;CAL.err=null;CAL.n=0;CAL.H=fitH(CALREF,CAL.pts.map(p=>[p[0]*CAL.vw,p[1]*CAL.vh]));CAL.Hi=hinv(CAL.H)}else CAL.H=CAL.Hi=null;
   calcPose();Cam.buildMask();
 }
-function saveCal(){store('oche.cal2',{pts:CAL.pts,th:CAL.th,k:CAL.k,vw:CAL.vw,vh:CAL.vh,err:CAL.err,n:CAL.n,zoom:CAL.zoom,H:CAL.H,ln:CAL.ln||1})}
+function saveCal(){store('oche.cal2',{pts:CAL.pts,th:CAL.th,k:CAL.k,vw:CAL.vw,vh:CAL.vh,err:CAL.err,n:CAL.n,zoom:CAL.zoom,H:CAL.H,ln:CAL.ln||1,fix:CAL.fix||null})}
 
 /* ---------- affinage automatique sur les anneaux ---------- */
 function sampleRGB(img,x,y){x-=.5;y-=.5;const w=img.width,h=img.height;if(x<1||y<1||x>=w-2||y>=h-2)return null;
@@ -849,7 +889,7 @@ async function refineCal(){
   let e=0;for(const p of fit.P){const b=img2board(p.p[0]/CAL.vw,p.p[1]/CAL.vh);e+=(b[0]-p.b[0])**2+(b[1]-p.b[1])**2}
   CAL.err=Math.sqrt(e/fit.P.length);CAL.n=fit.P.length;
   CAL.pts=CALREF.map(([x,y])=>board2img(x,y));
-  calcPose();Cam.buildMask();saveCal();showCalQ();drawOv();
+  CAL.fix=null;computeFix(img);calcPose();Cam.buildMask();saveCal();showCalQ();drawOv();
 }
 function showCalQ(){
   const q=$('#calQ');if(CAL.err==null){q.className='calq';q.textContent=CAL.H?'Calibration par les 4 points seulement : lance « Affiner au fil près ».':'';return}
@@ -915,7 +955,7 @@ async function trackCal(force,onlyIfOff){
     const mv=fit?calShiftPx(old):0;
     if(!fit||chk.ring<.6||chk.plain<.6||fit.err>Math.max(2,oldErr*2)){restore();return false}
     if(mv<.6||(!force&&fit.err>oldErr+.3)){trackSame=mv<.6;restore();return false} // rien bougé : on garde le calage actuel (et la détection continue normalement) // rien bougé : on garde le calage actuel
-    CAL.err=fit.err;CAL.n=fit.P.length;CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();
+    CAL.err=fit.err;CAL.n=fit.P.length;CAL.pts=CALREF.map(([x,y])=>board2img(x,y));CAL.fix=null;computeFix(img);calcPose();
     Cam.realign(old);saveCal();layoutCam();
     return true;
   }catch(e){restore();return false}finally{tracking=false}
@@ -936,7 +976,7 @@ function learnCal(moved){
     const neu=LPT.map(px);let dev=0;for(let i=0;i<neu.length;i++)dev=Math.max(dev,Math.hypot(neu[i][0]-now[i][0],neu[i][1]-now[i][1]));
     const n=good?Math.min(8,(CAL.ln||1)+1):1,w=dev>4&&good?Math.min(1/n,.25):1/n; // un relevé isolé très différent ne pèse pas lourd
     if(n>1)set(neu.map((p,i)=>[now[i][0]+(p[0]-now[i][0])*w,now[i][1]+(p[1]-now[i][1])*w]));
-    CAL.ln=n;CAL.err=fit.err;CAL.n=fit.P.length;CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.realign();saveCal();if(moved)layoutCam();
+    CAL.ln=n;CAL.err=fit.err;CAL.n=fit.P.length;CAL.pts=CALREF.map(([x,y])=>board2img(x,y));{const f0=CAL.fix;if(!computeFix(img))CAL.fix=dev<3?f0:null}calcPose();Cam.realign();saveCal();if(moved)layoutCam();
     REC.note({ev:'learn',ok:true,good,moved:!!moved,dev:+dev.toFixed(2),n,err:+fit.err.toFixed(2),ms:Math.round(performance.now()-t0)});return true;
   }catch(e){Object.assign(CAL,old);WBK=wb;CST=st;return false}finally{tracking=false}
 }
@@ -962,7 +1002,7 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
       this.c=document.createElement('canvas');this.c.width=Math.round(w*k);this.c.height=Math.round(h*k)}
     const[cx0,cy0,cw,ch]=this.crop;this.busy=true;this.c.getContext('2d').drawImage(vid,cx0,cy0,cw,ch,0,0,this.c.width,this.c.height);
     this.c.toBlob(b=>{this.busy=false;if(b){this.fr.push({b,t});if(this.fr.length>this.max)this.fr.shift()}},'image/jpeg',.7)},
-  note(o){if(!this.on)return;o.t=Math.round(performance.now()-this.t0);this.log.push(o);if(this.log.length>400)this.log.shift()},
+  note(o){CLIP.note(o);if(!this.on)return;o={...o};o.t=Math.round(performance.now()-this.t0);this.log.push(o);if(this.log.length>400)this.log.shift()},
   toggle(){this.on=!this.on;this.fr=[];this.log=[];this.c=null;this.lt=null;this.t0=performance.now();this.ready=null;recUI()},
   async save(){ // fige les 30 dernières secondes dans un .zip gardé sur le téléphone, puis propose « Partager »
     if(!this.fr.length)return;const fr=this.fr.slice(),log=this.log.slice(),b=$('#recSend');b.disabled=true;b.textContent='Préparation…';
@@ -979,6 +1019,33 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
   async share(f){try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:f.name});return true}}catch(e){if(e.name=='AbortError')return false}
     const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000);return true},
   async press(){const b=$('#recSend');if(this.ready){const f=this.ready;await this.share(f);this.ready=null;b.classList.remove('ok');b.textContent='● Garder les 30 dernières secondes';return}await this.save()}};
+// pendant une partie, les 15 dernières secondes vues par l'œil sont toujours gardées en mémoire (rien n'est envoyé tout seul)
+const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
+  add(g,t){if(this.busy||this.sending)return;this.busy=true;g.cx.canvas.toBlob(b=>{this.busy=false;if(b)this.fr.push({b,t:Math.round(t),g});while(this.fr.length&&this.fr[0].t<t-15300)this.fr.shift()},'image/jpeg',.75)},
+  note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-60000||this.log.length>500))this.log.shift()},
+  info(){return{when:new Date().toISOString(),app:'25',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
+  async video(){const fr=this.fr.slice(),log=this.log.slice();if(!fr.length)throw new Error('vide');
+    const gs=[...new Set(fr.map(f=>f.g))],m=g=>({crop:[g.x0,g.y0,g.w,g.h,g.k,g.vw,g.vh],size:[g.W,g.H],cal:{...g.cal,vw:g.vw,vh:g.vh}}),L=m(gs[gs.length-1]);
+    const meta={v:2,...this.info(),...L,geos:gs.map(m),frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t,g:gs.indexOf(f.g)})),log};
+    const data=await Promise.all(fr.map(f=>f.b.arrayBuffer())),files=[{name:'meta.json',data:new TextEncoder().encode(JSON.stringify(meta))}];
+    data.forEach((d,i)=>files.push({name:'frames/'+meta.frames[i].f,data:new Uint8Array(d)}));
+    const name='oche-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.zip',blob=zipStore(files);clipDB.put({name,blob,when:Date.now(),n:fr.length}).catch(()=>{});return new File([blob],name,{type:'application/zip'})},
+  async photo(){ // en haut ce que voit la caméra, en bas la même image avec ce que l'appli a compris
+    if(!Cam.on||!vid.videoWidth)throw new Error('vide');drawOv();const vw=vid.videoWidth,vh=vid.videoHeight,g=Cam.geo||{x0:0,y0:0,w:vw,h:vh},T=[],i=this.info();
+    const darts=this.log.filter(l=>l.ev=='dart').slice(-4).map(l=>`${l.lbl} mm ${l.mm.map(v=>v.toFixed(1)).join(';')} fil ${l.wire.toFixed(1)} conf ${(l.conf||0).toFixed(2)} il y a ${((performance.now()-l.t)/1000).toFixed(0)}s`);
+    if(i.game)T.push(`${i.when.slice(0,19)} · ${i.game.mode} · ${i.game.joueur} ${i.game.score} · volée ${i.game.visit.join(' ')||'-'}`);T.push(`oeil ${i.eye.st} n${i.eye.n} aff ${i.eye.aff.map(v=>v.toFixed(1)).join(' ')} · calage ${i.ln||1} err ${(CAL.err||0).toFixed(2)}`,...darts);
+    const c=document.createElement('canvas');c.width=g.w;c.height=g.h*2+T.length*26+14;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+    for(const y of[0,g.h])x.drawImage(vid,g.x0,g.y0,g.w,g.h,0,y,g.w,g.h);const o=$('#ovl');if(o.width&&o.clientWidth){const a=o.width/vw,b=o.height/vh;x.drawImage(o,g.x0*a,g.y0*b,g.w*a,g.h*b,0,g.h,g.w,g.h)}
+    x.fillStyle='#fff';x.font='19px sans-serif';T.forEach((t,k)=>x.fillText(t,10,g.h*2+26*(k+1),g.w-20));
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));return new File([b],'oche-photo-'+i.when.slice(0,19).replace(/[:T]/g,'-')+'.jpg',{type:'image/jpeg'})},
+  async send(kind,b){if(this.sending)return;const base=kind=='video'?'Vidéo 15 s':'Photo',say2=(t,c,ms)=>{b.textContent=t;b.className=c||'';clearTimeout(this['t'+kind]);if(ms)this['t'+kind]=setTimeout(()=>{b.textContent=base;b.className='';this.ready[kind]=null},ms)};
+    this.sending=true;
+    try{let f=this.ready[kind];if(!f){say2('Préparation…');f=await this[kind]()}
+      if(navigator.canShare&&navigator.canShare({files:[f]})){
+        try{await navigator.share({files:[f],title:f.name});say2('Envoyé','ok',2500)}
+        catch(e){if(e.name=='AbortError')say2(base,'',1);else{this.ready[kind]=f;say2('Prêt : touche pour envoyer','ok',30000)}}} // certains téléphones demandent un second appui
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000);say2('Enregistré','ok',2500)}}
+    catch(e){say2(e.message=='vide'?'Pas encore d\'image':'Échec, réessaie','ko',2500)}finally{this.sending=false}}};
 function zipStore(files){ // .zip sans compression (les jpg sont déjà compressés)
   const T=zipStore.T||(zipStore.T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})());
   const crc=d=>{let c=0xFFFFFFFF;for(let i=0;i<d.length;i++)c=T[(c^d[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
@@ -1118,19 +1185,20 @@ class Eye{
     const pI=this.hist.length?this.hist[this.hist.length-1].I:null;
     const still=b=>{if(!pI)return false;let s=0,n=0;for(const i of b.cells){const x=(i%cw)*4,y=((i/cw)|0)*4;for(const[u,v]of[[1,1],[2,2]]){const X=Math.min(W-1,x+u),Y=Math.min(H-1,y+v),k=(Y*W+X)*3;const d=Math.abs(I[k]-pI[k])+Math.abs(I[k+1]-pI[k+1])+Math.abs(I[k+2]-pI[k+2]);n++;if(d>54)s++}}return s<n*.12};
     // hors de la zone de jeu (mur, pied, support) le décor bouge par rapport à la cible : il faut une vraie grosse tache
-    const cs=bl.filter(b=>{if(b.px<minPx)return false;let k=0;for(const i of b.cells){const x=(i%cw)*4+2,y=((i/cw)|0)*4+2;if(x<W&&y<H&&this.rad[y*W+x]<190)k++}b.inn=k/b.cells.length;return b.inn>.12||b.px>minPx*3});
+    const cs=bl.filter(b=>{if(b.px<minPx)return false;let k=0,j=0;for(const i of b.cells){const x=(i%cw)*4+2,y=((i/cw)|0)*4+2;if(x<W&&y<H&&this.rad[y*W+x]<190)k++;if(x<W&&y<H&&this.rad[y*W+x]<228)j++}b.inn=k/b.cells.length;return b.inn>.12||b.px>minPx*3||(b.px>minPx*1.4&&j>b.cells.length*.25)});
     for(const b of cs)b.still=still(b);
     // état des fléchettes déjà comptées : toujours là, ou retirées ?
     let removed=false;
     for(const d of this.darts){let e=0,s=0;const n=d.core.length;for(let q=0;q<n;q++){const i=d.core[q],x=i%W,y=(i/W)|0,k=i*3;let eE=0,eB=0;for(let z=0;z<3;z++){const gn=d.gc?this.gainAt(G,x,y,z):1;eE+=Math.abs(I[k+z]-this.E[k+z]*gn);eB+=Math.abs(I[k+z]-this.B[k+z]*gn)}if(eE<eB)e++;if(Math.min(eE,eB)>70)s++}
-      d.f=e/n;d.hid=s/n;d.gn=d.f>.72&&d.hid<.3?(d.gn||0)+1:0}
+      d.f=e/n;d.hid=s/n;d.gn=d.f>.72&&d.hid<.3?(d.gn||0)+1:0;
+      if(d.wait&&!hand&&t-this.handT>1200&&t-d.wait>850&&d.f<.35&&d.hid<.5){d.wait=0;d.off=false;ev.push({type:'dart',...d.info})}}
     if(!hand&&t-this.handT>180){
       const go=this.darts.filter(d=>d.gn>=3);
       if(go.length){for(const d of go){this.paste(this.B,this.E,d.cells,2)}this.darts=this.darts.filter(d=>d.gn<3);removed=true;this.pullT=t;this.hist=[];this.track=null;ev.push({type:'removed',n:go.length,left:this.darts.length});
         if(go.some(d=>!d.off)&&!this.darts.some(d=>!d.off))ev.push({type:'takeout'})}
       // filet de sécurité : la cible entière est redevenue comme vide
       else if(this.darts.some(d=>!d.off)){const E=this.E;let n=0;for(let y=1;y<H-1;y+=2)for(let x=1+(y&2?1:0);x<W-1;x+=2){const i=y*W+x;if(this.rad[i]>172)continue;const k=i*3;let e=0;for(let z=0;z<3;z++)e+=Math.abs(I[k+z]-E[k+z]*this.gainAt(G,x,y,z));if(e>75)n++}
-        if(t-this.handT>600&&this.darts.length!=this.mxD){this.mxD=this.darts.length;this.mxN=n}else this.mxN=Math.max(this.mxN||0,Math.min(n,this.mxN*1.1));this.emp=n*4<minPx*.8&&n<this.mxN*.3&&(t-this.handT<6000||this.darts.every(d=>d.off||d.f>.4))?(this.emp||0)+1:0;if(this.emp>=5){this.emp=0;for(const d of this.darts)this.paste(this.B,this.E,d.cells,2);this.darts=[];removed=true;this.pullT=t;this.hist=[];this.track=null;this.mxD=0;ev.push({type:'takeout',safe:true})}}
+        if(t-this.handT>600&&this.darts.length!=this.mxD){this.mxD=this.darts.length;this.mxN=n}else this.mxN=Math.max(this.mxN||0,Math.min(n,this.mxN*1.1));this.emp=n*4<minPx*.8&&n<this.mxN*.3&&(t-this.handT<6000&&this.darts.every(d=>d.t<this.handT)||this.darts.every(d=>d.off||d.f>.4))?(this.emp||0)+1:0;if(this.emp>=5){this.emp=0;for(const d of this.darts)this.paste(this.B,this.E,d.cells,2);this.darts=[];removed=true;this.pullT=t;this.hist=[];this.track=null;this.mxD=0;ev.push({type:'takeout',safe:true})}}
     }
     this.hist.push({I,t});if(this.hist.length>4)this.hist.shift();
     // candidats : même tache, immobile, sur plusieurs images de suite
@@ -1163,11 +1231,18 @@ class Eye{
     // 1) la cible est-elle redevenue nette à cet endroit ? (fléchette déjà là au départ, puis enlevée)
     const cl=this.cleaner(b,M,D,G);
     if(cl==1){this.paste(this.B,M,b.cells,2);if(!this.darts.length)this.paste(this.E,M,b.cells,2);return{type:'cleared'}}
+    // l'endroit est redevenu pareil que la cible vide : quelque chose qui n'avait pas été compté vient de partir
+    {let n=0,k=0;for(const q of b.cells){const x=(q%cw)*4,y=((q/cw)|0)*4;for(let v=y;v<Math.min(H,y+4);v++)for(let u=x;u<Math.min(W,x+4);u++){const i=v*W+u;if(D[i]<35)continue;n++;let e=0;for(let z=0;z<3;z++)e+=Math.abs(M[i*3+z]-this.E[i*3+z]*this.gainAt(G,u,v,z));if(e<50)k++}}
+      if(n>40&&k>n*.6){this.paste(this.B,M,b.cells,2);return{type:'cleared'}}}
     // 2) fléchette déjà comptée qui a bougé (elle s'affaisse, on l'a touchée)
     for(const d of this.darts){let k=0;for(const i of d.cells)if(set.has(i))k++;if(k>Math.min(d.cells.length,b.cells.length)*.3&&d.f>.25){
         const r=this.tip(b,M,D);this.paste(this.B,this.E,d.cells,1);this.paste(this.B,M,b.cells,2);const D2=this.change(M,this.E);this.setCore(d,b.cells.concat(d.cells),D2);return{type:'moved',dart:d,tip:r&&r.tip}}}
-    const r=this.tip(b,M,D);if(!r){this.paste(this.B,M,b.cells,2);return{type:'ignored',px:b.px}}
-    const off=Math.hypot(...this.toBoard(r.tip[0],r.tip[1]))>173;const d={off,tip:r.tip,line:r.line,cells:r.cells,t:this.t};this.setCore(d,r.cells,D);this.paste(this.B,M,b.cells,2);this.darts.push(d);
+    let r=this.tip(b,M,D),weak=false;if(!r){weak=true;r=b.px>900*this.pxmm*this.pxmm/2.1?this.tip(b,M,D,true):null}
+    if(!r){this.paste(this.B,M,b.cells,2);return{type:'ignored',px:b.px}}
+    // hors des numéros, ou pointe peu lisible : on attend un instant pour être sûr que c'est bien planté
+    const off=weak||Math.hypot(...this.toBoard(r.tip[0],r.tip[1]))>172;
+    if(off){let n=0,k=0;for(const q of b.cells){const x=(q%cw)*4,y=((q/cw)|0)*4;for(let v=y;v<Math.min(H,y+4);v++)for(let u=x;u<Math.min(W,x+4);u++){const i=v*W+u;if(D[i]<35)continue;n++;for(let z=0;z<3;z++)if(M[i*3+z]-this.B[i*3+z]*this.gainAt(G,u,v,z)>28){k++;break}}}if(k<n*.18){this.paste(this.B,M,b.cells,2);return{type:'ignored',px:b.px}}} // une ombre ne fait qu'assombrir
+   const d={off,wait:off?this.t:0,weak,info:{tip:r.tip,line:r.line,end:r.end,conf:weak?0:r.conf,len:r.len},tip:r.tip,line:r.line,cells:r.cells,t:this.t};this.setCore(d,r.cells,D);this.paste(this.B,M,b.cells,2);this.darts.push(d);if(off)return{type:'maybe',px:b.px};
     return{type:'dart',tip:r.tip,line:r.line,end:r.end,conf:r.conf,dart:d,dbg:{D,M,b,r}}}
   setCore(d,cells,D){const{W,H,cw}=this,o=[];for(const i of new Set(cells)){const x=(i%cw)*4,y=((i/cw)|0)*4;for(let v=y;v<Math.min(H,y+4);v++)for(let u=x;u<Math.min(W,x+4);u++)if(D[v*W+u]>55)o.push(v*W+u)}
     const st=Math.max(1,Math.floor(o.length/900));d.core=o.filter((_,k)=>k%st==0);d.cells=[...new Set(cells)];d.gc=true;d.gn=0}
@@ -1181,7 +1256,7 @@ class Eye{
   classes(){const{W,H,N}=this,c=new Uint8Array(N).fill(9),A=Math.PI/10;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,r=this.rad[i];if(r>168||r<18)continue;const[u,v]=this.toBoard(x+.5,y+.5);let t=Math.atan2(u,-v);if(t<0)t+=2*Math.PI;const s=(t+A/2)/A,k=Math.floor(s)%20,f=s-Math.floor(s),m=Math.min(f,1-f)*A*r;if(m<2.2)continue;
       if(r>100&&r<105||r>163&&r<168)c[i]=k%2?3:2;else if(r<95||r>110&&r<158)c[i]=k%2?1:0}this.cls=c}
   /* --- pointe : axe de la fléchette puis bout du trait fin --- */
-  tip(b,M,D){
+  tip(b,M,D,force){
     const{W,H,cw,ch,pxmm}=this,m=new Uint8Array(cw*ch);
     if(!this.cls)this.classes();{const v=[[],[],[]];for(let i=0;i<this.N;i+=37)if(this.cls[i]==0)for(let z=0;z<3;z++)v[z].push(this.B[i*3+z]);this.blk=v.map(a=>a.sort((p,q)=>p-q)[a.length>>1]||20)}
     // ombres : sur une case noire, une fléchette éclaircit, une ombre assombrit
@@ -1223,12 +1298,12 @@ class Eye{
     const memo=new Map(),bg=(X,Y)=>{const xi=X|0,yi=Y|0;if(xi<2||yi<2||xi>W-3||yi>H-3)return null;const i=yi*W+xi;let m=memo.get(i);if(!m){let ex=0,ek=0;for(let z=0;z<3;z++){const v=B[i*3+z];ek+=Math.abs(blk[z]-v)*wt[z];if(mu)ex+=Math.abs(mu[z]-v*this.gainAt(G,xi,yi,z))*wt[z]}m=[mu?ex:Math.max(30,ek),ek];memo.set(i,m)}return m};
     // une fléchette a toujours à peu près la même longueur à l'écran
     const ex=mx+ux*s1,ey=my+uy*s1,cut=ex<10||ey<10||ex>W-11||ey>H-11,sLo=Math.max(s0-75*pxmm,dl?s1-3.35*dl:-1e9),sHi=dl?Math.min(s0+L*.6,s1-(cut?.9:1.45)*dl):s0+L*.6;
-    const walk=(x0,y0,vx,vy,keep)=>{let cum=0,bc=-1e9,last=null;const pr=keep?[]:null,LAT=keep?[-1,-.5,0,.5,1]:[-1.2,-.4,.4,1.2];
+    const walk=(x0,y0,vx,vy,keep)=>{let cum=0,bc=-1e9,last=null,gate=-1e9;const pr=keep?[]:null,LAT=keep?[-1,-.5,0,.5,1]:[-1.2,-.4,.4,1.2];
       for(let s=sHi;s>sLo;s-=1){const X=x0+vx*s,Y=y0+vy*s,m=bg(X,Y);if(!m)break;let c=0,cr=0;for(const r of LAT){const v=sm(X-vy*r,Y+vx*r);if(v>c){c=v;cr=r}}
         const p=(sm(X-vy*o1,Y+vx*o1)+sm(X-vy*o2,Y+vx*o2))/2,q=(sm(X+vy*o1,Y-vx*o1)+sm(X+vy*o2,Y-vx*o2))/2,o=p>q?p:q,ln=(s1-s)/pxmm;
         const E=Math.max(24,Math.min(m[1]<45?34:240,m[0])),z=Math.max(-1,Math.min(.6,(Math.min(1.15,Math.max(0,c-.8*o)/E)-.42)/.58)),lo=m[0]<m[1]?m[0]:m[1];
         const w=z>0?Math.max(.25,Math.min(1,c/50)):ln<84?0:Math.max(.1,Math.min(1,(lo-14)/45));
-        const sh=ln>70&&SH[(Y|0)*W+(X|0)];cum+=sh?-.6:2*z*w;if(keep)pr.push([s,c,o,m[0],cum]);const vl=dl&&!cut?cum-15*Math.max(0,2.0-(s1-s)/dl):cum;if(vl>=bc-.001){bc=vl;last=s}if(cum<bc-40&&ln>95)break}
+        const sh=ln>70&&SH[(Y|0)*W+(X|0)];cum+=sh?-.6:2*z*w;if(keep)pr.push([s,c,o,m[0],cum]);const vl=dl&&!cut?cum-15*Math.max(0,2.0-(s1-s)/dl):cum;if(ln>95&&dl&&s1-s>dl*2.5&&vl<bc-5)gate=bc+8;if(vl>=bc-.001&&vl>=gate){bc=vl;last=s;gate=-1e9}if(cum<bc-40&&ln>95)break}
       return{bc,last,pr}};
     // l'axe exact est celui qui explique le mieux tout le trait, du fût à la pointe
     let bw=walk(mx,my,ux,uy);{const sc=s1-L*.42;for(let pass=0;pass<2;pass++){const cx=mx+ux*sc,cy=my+uy*sc,a1=Math.atan2(uy,ux);let bb=null;const ra=pass?.01:.03,na=pass?3:6,ro=pass?.4:1.1,no=pass?2:3;
@@ -1237,7 +1312,8 @@ class Eye{
     const fin=walk(mx,my,ux,uy,true),prof=fin.pr;let last=fin.last;a=Math.atan2(uy,ux);
     if(last==null)last=s0;last+=.5*pxmm;
     const tip=[mx+ux*last,my+uy*last],end=[mx+ux*s1,my+uy*s1],len=(s1-last)/pxmm;
-    const cf=fin.bc/Math.max(20,s1-last);if(cf<(Math.hypot(...this.toBoard(tip[0],tip[1]))>185?.1:.045))return null; // rien qui ressemble à une tige
+    const cf=fin.bc/Math.max(20,s1-last);if(cf<(Math.hypot(...this.toBoard(tip[0],tip[1]))>185?.1:.045)&&!force)return null; // rien qui ressemble à une tige
+    const mg=42*pxmm;if(tip[0]<b.x0*4-mg||tip[0]>b.x1*4+4+mg||tip[1]<b.y0*4-mg||tip[1]>b.y1*4+4+mg)return null; // la pointe est forcément au bout de ce qu'on voit
     if(len<28)return null; // trop court pour une fléchette
     return{last,dl,s1,tip,end,line:[tip,end],cells:b.cells,len,conf:fin.bc/Math.max(20,s1-last),area:P.length,prof,flip,ang:a,a0}}
 }
@@ -1256,14 +1332,14 @@ function eyeHost(post){let eye=null,id=0;
         const B=sm(o.B),E=sm(o.E),a=n.register(n.gray(B)).slice();
         if(n.q<14&&!(o.darts.length&&n.q>13)){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<4||y<4||x>W-5||y>H-5)out[y*W+x]=1;for(let q=0;q<3;q++){const p=out.slice();for(let i=W+1;i<N-W-1;i++)if(p[i-1]||p[i+1]||p[i-W]||p[i+W])out[i]=1}n.B=fill(n.warpRGB(B,a));n.E=fill(n.warpRGB(E,a));n.aff=[0,0,0,0,0,0];n.q0=null;ok=true;const D=n.change(n.B,n.E);
           for(const d of o.darts){const st=new Set(d.cells),c=[];for(let y=0;y<n.ch;y++)for(let x=0;x<n.cw;x++){const i=(Math.min(H-1,y*4+2)*W+Math.min(W-1,x*4+2))*2;if(st.has((map[i+1]>>2)*o.cw+(map[i]>>2)))c.push(y*n.cw+x)}
-            const q={tip:d.tip,line:d.line,t:d.t,off:d.off};n.setCore(q,c,D);if(q.core.length>40)n.darts.push(q)}}}
+            const q={tip:d.tip,line:d.line,t:d.t,off:d.off,wait:d.wait,weak:d.weak,info:d.info};n.setCore(q,c,D);if(q.core.length>40)n.darts.push(q)}}}
       if(!ok){eye=make(m)}
       post({id,k:'geo',ok,n:eye.darts.length});return}
     if(m.k=='f'){if(!eye||m.id!=id){post({id:m.id,k:'r',ev:[]});return}
-      const t0=Date.now(),ev=eye.feed(new Uint8ClampedArray(m.buf),m.t).map(v=>{const o={type:v.type,px:v.px,left:v.left};if(v.tip){o.tip=v.tip;o.mm=eye.toBoard(v.tip[0],v.tip[1]);o.end=v.end;o.len=v.dbg&&v.dbg.r.len;o.conf=v.dbg?v.dbg.r.conf:1}return o});
+      const t0=Date.now(),ev=eye.feed(new Uint8ClampedArray(m.buf),m.t).map(v=>{const o={type:v.type,px:v.px,left:v.left};if(v.tip){o.tip=v.tip;o.mm=eye.toBoard(v.tip[0],v.tip[1]);o.end=v.end;o.len=v.dbg&&v.dbg.r.len;o.conf=v.dbg?v.dbg.r.conf:v.conf??1;if(v.len)o.len=v.len}return o});
       post({id,k:'r',ev,st:eye.state,aff:eye.aff,q:eye.q,R:eye.R,n:eye.darts.length,ms:Date.now()-t0,bl:eye.dbg?eye.dbg.bl.slice(0,3).map(b=>[b.px,b.n,b.x0*4,b.y0*4,b.x1*4,b.y1*4]):[],dz:eye.darts.map(d=>[d.f,d.hid,d.gn,d.off?1:0].map(v=>+(v||0).toFixed(2))),mx:eye.mxN,em:eye.emp})}
   }}
-const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:false,lt:0,n:0,aff:[0,0,0,0,0,0],R:1,eyeSt:'init',pre:false,offT:0,lostT:0,
+const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:false,lt:0,n:0,aff:[0,0,0,0,0,0],R:1,eyeSt:'init',pre:false,lostT:0,
   marks:[],line:null,test:false,status:'off',iv:null,wl:null,
   async start(){
     if(this.on)return true;
@@ -1316,7 +1392,7 @@ const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:
   live(p){const g=this.geo,a=this.aff,x=(p[0]*g.vw-g.x0)*g.k,y=(p[1]*g.vh-g.y0)*g.k,u=(x-g.W/2)/this.R,v=(y-g.H/2)/this.R;return this.norm([x+a[0]+a[1]*u+a[2]*v,y+a[3]+a[4]*u+a[5]*v])}, // repère du calage -> image en direct
   norm(p,g){g=g||this.geo;return[(p[0]/g.k+g.x0)/g.vw,(p[1]/g.k+g.y0)/g.vh]},
   pix(){const g=this.geo;g.cx.drawImage(vid,g.x0,g.y0,g.w,g.h,0,0,g.W,g.H);return g.cx.getImageData(0,0,g.W,g.H).data.buffer},
-  rebase(){this.busy=false;this.n=0;this.aff=[0,0,0,0,0,0];this.line=null;this.eyeSt='init';this.lostT=0;this.offT=0;this.affS=null;if(!this.geo||!this.on)return;
+  rebase(){this.busy=false;this.n=0;this.aff=[0,0,0,0,0,0];this.line=null;this.eyeSt='init';this.lostT=0;this.affS=null;if(!this.geo||!this.on)return;
     this.pre=!!(S&&S.input=='cam'&&!S.done&&(S.visit.length||S.pending)); // reprise avec des fléchettes déjà comptées dans la cible
     this.worker();const g=this.geo;this.wk.postMessage({k:'init',id:++this.gid,W:g.W,H:g.H,gnx:g.gnx,gb:g.gb,gd:g.gd,dnx:g.dnx})},
   buildMask(){this.geo=null;if(!CAL.Hi||!CAL.H){this.setStatus(this.on?'nocal':'off');return}
@@ -1334,7 +1410,7 @@ const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:
     if(!this.geo||calBusy||refining||tracking||(view!='play'&&!this.test)||document.hidden){const n=performance.now();if(n-(this.ovT||0)>120){this.ovT=n;drawOv()}return}
     const t=performance.now();if(this.busy){if(t-this.lt>6000)this.rebase();return}
     if(t-this.lt<90||(vid.currentTime==this.vt&&t-this.lt<400))return;
-    this.busy=true;this.lt=t;this.vt=vid.currentTime;const buf=this.pix();this.wk.postMessage({k:'f',id:this.gid,t:Math.round(t),buf},[buf]);
+    this.busy=true;this.lt=t;this.vt=vid.currentTime;const buf=this.pix();if(view=='play')CLIP.add(this.geo,t);this.wk.postMessage({k:'f',id:this.gid,t:Math.round(t),buf},[buf]);
   },
   got(m){
     if(m.id!=this.gid)return;this.busy=false;
@@ -1355,23 +1431,23 @@ const Cam={on:false,stream:null,track:null,fcx:null,geo:null,wk:null,gid:0,busy:
       const mv=Math.max(Math.hypot(m.aff[0],m.aff[3]),Math.hypot(m.aff[1],m.aff[2],m.aff[4],m.aff[5])),A=this.affS||m.aff,dA=Math.max(...m.aff.map((v,i)=>Math.abs(v-A[i])));
       if(dA>1.2||m.st=='hand'){this.affS=m.aff;this.affT=now}else if(!this.affS){this.affS=m.aff;this.affT=now}
       if(view=='play'&&m.st!='hand'&&!tracking&&!recalBusy){
+        if(this.vfy&&!this.n&&!this.pre&&m.st=='ready'&&now-this.affT>500){this.vfy=false;if(learnCal(true)===false)recal(true)} // début de partie : on vérifie que le téléphone n'a pas bougé depuis le calage
+        else
         if(mv>m.R*.018&&now-this.affT>900&&Date.now()-lastTrack>(this.lfail?12000:2500)){this.lfail=learnCal(true)===false;this.trT=now;if(!this.lfail)this.setStatus('tracked')}
         else if(this.toT&&!this.n&&m.st=='ready'&&now-this.toT>1000&&now-this.affT>500){this.toT=0;learnCal(false)} // cible vide juste après un retrait
       }}
     drawOv()},
-  takeout(){this.remT=0;this.toT=performance.now();this.marks=[];this.line=null;const off=this.offT&&performance.now()-this.offT>2500;this.offT=0;REC.note({ev:'takeout'});
-    if(off&&view=='play'&&S&&!S.done&&!S.pending&&S.input=='cam'&&!S.visit.length)throwDart(0,0); // rien que des fléchettes hors cible
+  takeout(){this.remT=0;this.toT=performance.now();this.marks=[];this.line=null;REC.note({ev:'takeout'});
     onTakeout();if(this.test)$('#calStep').textContent='Test : plante une fléchette, l\'appli annonce la case lue.';this.setStatus('ready')},
   event(e){
     if(e.type=='cleared'){this.clrT=performance.now();return}
     if(e.type=='takeout'){this.pre=false;this.takeout();return}
     if(e.type!='dart'){if(e.type=='ignored'||e.type=='absorb')REC.note({ev:e.type,px:e.px});return}
-    const tip=this.norm(e.tip),end=this.norm(e.end),[bx,by]=e.mm,sc=scoreMM(bx,by),wd=wireDist(bx,by),un=wd<1.4||e.conf<.15;
-    REC.note({ev:'dart',lbl:label(sc.n,sc.m),tip,line:[tip,end],mm:[bx,by],wire:wd,len:e.len,conf:e.conf});this.line=[tip,end];this.dartT=performance.now();
-    if(!sc.n){if(!this.offT)this.offT=performance.now();this.setStatus('dart','hors cible');return} // hors cible : compté « Raté » au retrait, jamais avant
+    const tip=this.norm(e.tip),end=this.norm(e.end),[bx,by]=toTrue(e.mm[0],e.mm[1]),sc=scoreMM(bx,by),wd=wireDist(bx,by),un=(sc.n?wd<1.4:Math.hypot(bx,by)<172)||e.conf<(sc.n?.1:.05);if(!sc.n&&e.conf<.2){REC.note({ev:'flou',conf:e.conf});return} // trop flou pour affirmer que c'est raté : compté au retrait
+    REC.note({ev:'dart',lbl:label(sc.n,sc.m),tip,line:[tip,end],raw:e.mm.map(v=>+v.toFixed(1)),mm:[bx,by],wire:wd,len:e.len,conf:e.conf});this.line=[tip,end];this.dartT=performance.now();
     this.remT=0;this.marks.push(tip);this.setStatus('dart',label(sc.n,sc.m)+(un?' ?':''));
     if(this.test){$('#calStep').textContent=`Détecté : ${label(sc.n,sc.m)} · ${fr(wd,1)} mm du fil le plus proche${un?' (à vérifier)':''}. Retire la fléchette pour réinitialiser.`;say(spoken(sc.n,sc.m))}
-    else if(view=='play'&&S&&S.input=='cam')throwDart(sc.n,sc.m,realToDisp(bx,by),'cam',un)},
+    else if(view=='play'&&S&&S.input=='cam')throwDart(sc.n,sc.m,sc.n?realToDisp(bx,by):null,'cam',un)},
   setStatus(s,extra){if(s!=this.status)REC.note({ev:'st',s});
     this.status=s;
     const txt={off:'Caméra coupée',nocal:'À calibrer',ready:'Prête',move:'Mouvement…',wait:'Retire les fléchettes',big:'Gros changement : recalibre si ça se répète',track:'Recalage…',pull:'Retrait des fléchettes…',tracked:'Cible recalée',lost:'Cible perdue : recalibre',dart:'Fléchette : '+(extra||'')}[s];
@@ -1391,8 +1467,8 @@ function drawOv(){
     const ex=E/g.k+g.x0-A*g.x0-C1*g.y0,ey=F/g.k+g.y0-B*g.x0-D1*g.y0;x.transform(A,B*sy/sx,C1*sx/sy,D1,ex*sx,ey*sy)}
   if(CAL.H){
     x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.1;
-    for(const r of[6.35,15.9,98.2,107,161,170]){x.beginPath();for(let a=0;a<=360;a+=4){const[u,v]=board2img(r*Math.sin(a*D),-r*Math.cos(a*D));a?x.lineTo(u*w,v*h):x.moveTo(u*w,v*h)}x.stroke()}
-    x.beginPath();for(let i=0;i<20;i++){const a=(i*18-9)*D,[p,q]=board2img(15.9*Math.sin(a),-15.9*Math.cos(a)),[s,t]=board2img(170*Math.sin(a),-170*Math.cos(a));x.moveTo(p*w,q*h);x.lineTo(s*w,t*h)}x.stroke();
+    for(const r of[6.35,15.9,98.2,107,161,170]){x.beginPath();for(let a=0;a<=360;a+=4){const[u,v]=board2img(...fromTrue(r*Math.sin(a*D),-r*Math.cos(a*D)));a?x.lineTo(u*w,v*h):x.moveTo(u*w,v*h)}x.stroke()}
+    x.beginPath();for(let i=0;i<20;i++){const a=(i*18-9)*D,[p,q]=board2img(...fromTrue(15.9*Math.sin(a),-15.9*Math.cos(a))),[s,t]=board2img(...fromTrue(170*Math.sin(a),-170*Math.cos(a)));x.moveTo(p*w,q*h);x.lineTo(s*w,t*h)}x.stroke();
     x.font='700 16px "Barlow Condensed",sans-serif';x.fillStyle='#ffd400';x.textAlign='center';x.textBaseline='middle';
     ORDER.forEach((n,i)=>{const[u,v]=board2img(...P(188,i*18));x.fillText(n,u*w,v*h)});
   }
@@ -1412,9 +1488,9 @@ function drawOv(){
 
 /* ---------- calibration ---------- */
 let tapPt=null,drag=-1,calMode='auto',calHist=[],calBusy=false;
-const calSnap=()=>JSON.stringify({pts:CAL.pts,H:CAL.H,k:CAL.k,err:CAL.err,n:CAL.n,mode:calMode});
+const calSnap=()=>JSON.stringify({fix:CAL.fix,pts:CAL.pts,H:CAL.H,k:CAL.k,err:CAL.err,n:CAL.n,mode:calMode});
 function pushCal(){calHist.push(calSnap());if(calHist.length>40)calHist.shift();$('#calUndo').disabled=false}
-function applyCal(o){CAL.pts=o.pts;CAL.H=o.H;CAL.k=o.k;CAL.err=o.err;CAL.n=o.n;calMode=o.mode||'auto';CAL.Hi=CAL.H?hinv(CAL.H):null;calcPose();Cam.buildMask();saveCal();calText();drawOv()}
+function applyCal(o){CAL.fix=o.fix||null;CAL.pts=o.pts;CAL.H=o.H;CAL.k=o.k;CAL.err=o.err;CAL.n=o.n;calMode=o.mode||'auto';CAL.Hi=CAL.H?hinv(CAL.H):null;calcPose();Cam.buildMask();saveCal();calText();drawOv()}
 function calUndo(){if(calBusy||!calHist.length)return;applyCal(JSON.parse(calHist.pop()));$('#calUndo').disabled=!calHist.length}
 function calText(){setTimeout(layoutCam,0);
   if(Cam.test)return;
@@ -1549,7 +1625,7 @@ async function autoDetect(opt){
       for(const c of seeds){const r=findBoard(img,c);if(r){det=r;break}}}
     if(det)WBK=det.wb;
     if(!det)return fail('Je n\'ai pas trouvé la cible. Pose le doigt près du bull et glisse : la loupe zoome pour viser pile. Relâche sur le bull.');
-    CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);diag=det;
+    CAL.fix=null;CAL.k=0;CAL.H=det.H;CAL.Hi=hinv(det.H);diag=det;
     for(let it=0;it<45;it++){const pr=semanticPairs(img);if(pr.length<24)break;
       let H=fitH(pr.map(p=>p.b),pr.map(p=>p.p));const res=pr.map(p=>{const r=hap(H,p.b[0],p.b[1]);return Math.hypot(r[0]-p.p[0],r[1]-p.p[1])}),m=[...res].sort((a,b)=>a-b)[res.length>>1];
       const keep=pr.filter((p,i)=>res[i]<=Math.max(2,3*m));if(keep.length>=24)H=fitH(keep.map(p=>p.b),keep.map(p=>p.p));
@@ -1573,7 +1649,7 @@ function diagPhoto(){ // image à envoyer pour le support : ce que la caméra vo
   $('#ov').hidden=false;
 }
 function rotateCal(dir){if(!CAL.H||calBusy)return;pushCal();const a=dir*18*D,c=Math.cos(a),s=Math.sin(a);
-  CAL.H=mul3(CAL.H,[c,-s,0,s,c,0,0,0,1]);CAL.Hi=hinv(CAL.H);CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();saveCal();drawOv();refineCal().then(calText)}
+  CAL.fix=null;CAL.H=mul3(CAL.H,[c,-s,0,s,c,0,0,0,1]);CAL.Hi=hinv(CAL.H);CAL.pts=CALREF.map(([x,y])=>board2img(x,y));calcPose();Cam.buildMask();saveCal();drawOv();refineCal().then(calText)}
 
 function layoutCam(){ // en partie : fenêtre vidéo moins haute, recadrée sur la cible
   const box=$('#camBox'),els=[vid,$('#ovl')];if(!box)return;
@@ -1688,8 +1764,8 @@ async function startGame(){
 }
 function enterPlay(){
   show('play');tab=S.input=='cam'?'cam':(load(KEY+'.tab')||'board');if(tab=='cam'&&S.input!='cam')tab='board';
-  $('#camSlot').appendChild($('#camBox'));setTab(tab);render();
-  $('#mic').hidden=S.input=='cam';$('#recal').hidden=S.input!='cam';layoutCam();if(S.input=='voice'&&!Mic.on)Mic.toggle();
+  $('#camSlot').appendChild($('#camBox'));Cam.vfy=true;setTab(tab);render();
+  $('#mic').hidden=S.input=='cam';$('#recal').hidden=$('#sup').hidden=S.input!='cam';$('#vPlay').classList.toggle('hassup',S.input=='cam');layoutCam();if(S.input=='voice'&&!Mic.on)Mic.toggle();
   if(S.pending){if(S.pending.kind=='leg')showResult();else if(!camMode())nextPlayer()}
 }
 function goHome(){Mic.set(false);show('home');drawHome()}
@@ -1701,7 +1777,7 @@ function show(v){view=v;setTimeout(layoutCam,0);$('#vHome').hidden=v!='home';$('
 function setTab(t){tab=t;setTimeout(layoutCam,0);$$('[data-tab]').forEach(b=>{b.classList.toggle('sel',b.dataset.tab==t);if(b.dataset.tab=='cam')b.hidden=!(S&&S.input=='cam')});
   $('#camSlot').hidden=t!='cam';$('#bw').hidden=t!='board';$('#pad').hidden=t!='pad';if(t!='cam')store(KEY+'.tab',t);drawOv()}
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
-$('#mic').addEventListener('click',()=>Mic.toggle());$('#recal').addEventListener('click',()=>recal());
+$('#mic').addEventListener('click',()=>Mic.toggle());$('#recal').addEventListener('click',()=>recal());$('#supV').addEventListener('click',e=>CLIP.send('video',e.target));$('#supP').addEventListener('click',e=>CLIP.send('photo',e.target));
 board.addEventListener('click',e=>{const pt=board.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(board.getScreenCTM().inverse()),h=hitAt(q.x,q.y);
   throwDart(h.n,h.m,h.n?[+q.x.toFixed(1),+q.y.toFixed(1)]:null)});
 $('#keys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')+'<button class="wide" data-n="25">Bull · 25 / 50 avec Double</button>';
@@ -1722,7 +1798,7 @@ new ResizeObserver(drawOv).observe($('#camBox'));
 
 /* ---------- démarrage ---------- */
 document.addEventListener('dblclick',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()},{passive:false});
-window.__oche={recal,REC,throwDart:(...a)=>throwDart(...a),nextPlayer:()=>nextPlayer(),getS:()=>S,Mic,parseCall,bullCandidates,trackCal,Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
+window.__oche={recal,REC,CLIP,throwDart:(...a)=>throwDart(...a),nextPlayer:()=>nextPlayer(),getS:()=>S,Mic,parseCall,bullCandidates,trackCal,Cam,CAL,img2board,board2img,autoDetect,detectBoard,checkCal,hinv,fitH};
 drawBoard();
 const sv=load(KEY);if(sv&&sv.S&&sv.S.players){S=sv.S;hist=sv.hist||[]}
 const sc=load(KEY+'.c');if(sc)C={...C,...sc};
