@@ -147,6 +147,7 @@ header h1 svg{width:.95em;height:.95em;flex:none}
       <div class="seg" id="inmode"><button data-v="cam">Caméra auto</button><button data-v="manual">Manuel</button><button data-v="voice">Voix</button></div>
       <div class="camstate"><span class="pill" id="homePill">Caméra coupée</span><button id="toCal">Calibrer</button></div>
       <p class="note" id="camInfo"></p>
+      <button id="supCfg"></button>
     </div>
   </div>
   <div class="startbar"><div class="in"><button id="resume" hidden>Reprendre</button><button id="start" class="cta">Commencer le jeu</button></div></div>
@@ -468,6 +469,18 @@ header h1{letter-spacing:1.5px}
 .st{text-align:start}
 .panel .row button{box-shadow:var(--hi)}
 </style>
+<style>
+/* ---------- tuiles (v31) : médaillon, titre en bas, quartier de cible dans le coin ---------- */
+.tiles .tile{justify-content:flex-end;gap:5px;min-height:188px;padding:16px;isolation:isolate}
+.tiles .tile::before{content:"";position:absolute;z-index:-1;top:-78px;right:-78px;width:184px;height:184px;border-radius:50%;background:repeating-conic-gradient(from -9deg,rgb(214 222 230/.15) 0 18deg,rgb(214 222 230/.04) 0 36deg);-webkit-mask:radial-gradient(closest-side,transparent 34%,#000 0 49%,transparent 0 53%,#000 0 80%,transparent 0 84%,#000 0 98%,transparent);mask:radial-gradient(closest-side,transparent 34%,#000 0 49%,transparent 0 53%,#000 0 80%,transparent 0 84%,#000 0 98%,transparent)}
+.tiles .tile .ico,.tiles .tile.sel .ico{position:absolute;left:14px;top:14px;right:auto;width:48px;height:48px;padding:10px;border-radius:50%;background:linear-gradient(180deg,#1d201b,#080908);color:var(--lime);opacity:1;box-shadow:0 0 0 1px rgb(214 222 230/.3),inset 0 1px 0 rgb(255 255 255/.1),0 6px 14px rgb(0 0 0/.45)}
+.tiles .tile b{font-size:clamp(30px,8.6vw,48px);line-height:1}
+.tiles .tile span,.tiles .tile.sel span{max-width:100%;line-height:1.35}
+.tiles .tile.sel::before{background:repeating-conic-gradient(from -9deg,rgb(0 0 0/.22) 0 18deg,rgb(0 0 0/.07) 0 36deg)}
+.tiles .tile.sel::after{top:14px;right:14px;bottom:auto}
+.tiles .tile.world,.tiles .tile.capital,.tiles .tile.killer,.tiles .tile.shanghai{min-height:108px;justify-content:center;padding:16px 40px 16px 78px}
+.tiles .tile.world .ico,.tiles .tile.capital .ico,.tiles .tile.killer .ico,.tiles .tile.shanghai .ico{top:calc(50% - 24px)}
+</style>
 <div class="sheet" id="ov" hidden><div class="panel" id="ovc" role="dialog"></div></div>
 
 <script>
@@ -479,7 +492,7 @@ const R={bull:9,obull:20,tIn:92,tOut:114,dIn:148,dOut:170};          // cible af
 const REAL=[[0,0],[6.35,9],[15.9,20],[98.2,92],[107,114],[161,148],[170,170]]; // mm réels -> affichage
 const CR=[20,19,18,17,16,15,25];
 const SEQ=[...Array.from({length:20},(_,i)=>i+1),25];
-const KEY='oche.v1';
+const KEY='oche.v1',SUPK='oche.support';
 const board=$('#board'),vid=$('#vid');
 let S=null,hist=[],timer=null,mod=1,voice=false,view='home',tab='board';
 let C={game:'x01',start:'501',in:'straight',out:'double',legs:'1',cmode:'std',wvar:'any',skip:'0',klives:'3',kmode:'double',srounds:'7',names:['Joueur 1','Joueur 2'],input:'manual'};
@@ -1165,7 +1178,7 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
 const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
   add(g,t){if(this.busy||this.sending)return;this.busy=true;g.cx.canvas.toBlob(b=>{this.busy=false;if(b)this.fr.push({b,t:Math.round(t),g});while(this.fr.length&&this.fr[0].t<t-15300)this.fr.shift()},'image/jpeg',.75)},
   note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-60000||this.log.length>500))this.log.shift()},
-  info(){return{when:new Date().toISOString(),app:'30',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
+  info(){return{when:new Date().toISOString(),app:'31',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
   async video(){const fr=this.fr.slice(),log=this.log.slice();if(!fr.length)throw new Error('vide');
     const gs=[...new Set(fr.map(f=>f.g))],m=g=>({crop:[g.x0,g.y0,g.w,g.h,g.k,g.vw,g.vh],size:[g.W,g.H],cal:{...g.cal,vw:g.vw,vh:g.vh}}),L=m(gs[gs.length-1]);
     const meta={v:2,...this.info(),...L,geos:gs.map(m),frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t,g:gs.indexOf(f.g)})),log};
@@ -1180,10 +1193,15 @@ const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
     for(const y of[0,g.h])x.drawImage(vid,g.x0,g.y0,g.w,g.h,0,y,g.w,g.h);const o=$('#ovl');if(o.width&&o.clientWidth){const a=o.width/vw,b=o.height/vh;x.drawImage(o,g.x0*a,g.y0*b,g.w*a,g.h*b,0,g.h,g.w,g.h)}
     x.fillStyle='#fff';x.font='19px sans-serif';T.forEach((t,k)=>x.fillText(t,10,g.h*2+26*(k+1),g.w-20));
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));return new File([b],'oche-photo-'+i.when.slice(0,19).replace(/[:T]/g,'-')+'.jpg',{type:'image/jpeg'})},
+  async upload(f,cfg){const[url,k]=cfg.split('#'),data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ko;r.readAsDataURL(f)});
+    const r=await fetch(url,{method:'POST',body:JSON.stringify({k,act:'put',name:f.name,data})}); // corps texte : pas de pré-requête CORS, qu'Apps Script refuse
+    if(!(await r.json()).ok)throw new Error('refus')},
   async send(kind,b){if(this.sending)return;const base=kind=='video'?'Vidéo 15 s':'Photo',say2=(t,c,ms)=>{b.textContent=t;b.className=c||'';clearTimeout(this['t'+kind]);if(ms)this['t'+kind]=setTimeout(()=>{b.textContent=base;b.className='';this.ready[kind]=null},ms)};
     this.sending=true;
     try{let f=this.ready[kind];if(!f){say2('Préparation…');f=await this[kind]()}
-      if(navigator.canShare&&navigator.canShare({files:[f]})){
+      const cfg=load(SUPK);
+      if(cfg){say2('Envoi…');this.ready[kind]=f;await this.upload(f,cfg);this.ready[kind]=null;say2('Envoyé','ok',2500)} // en cas d'échec, le fichier reste prêt pour réessayer
+      else if(navigator.canShare&&navigator.canShare({files:[f]})){
         try{await navigator.share({files:[f],title:f.name});say2('Envoyé','ok',2500)}
         catch(e){if(e.name=='AbortError')say2(base,'',1);else{this.ready[kind]=f;say2('Prêt : touche pour envoyer','ok',30000)}}} // certains téléphones demandent un second appui
       else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000);say2('Enregistré','ok',2500)}}
@@ -1837,6 +1855,10 @@ async function openCal(back){
 }
 $('#toCal').addEventListener('click',()=>openCal('home'));
 $('#calAuto').addEventListener('click',()=>autoDetect());
+// le code « adresse#clé » reste sur le téléphone : rien de secret dans le code publié
+const supLabel=()=>{$('#supCfg').textContent='Envoi direct au support : '+(load(SUPK)?'activé':'désactivé')};supLabel();
+$('#supCfg').addEventListener('click',()=>{const v=prompt('Colle le code support (laisse vide pour désactiver)',load(SUPK)||'');if(v===null)return;const c=v.trim();
+  if(c&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec#[\w-]{20,}$/.test(c)){alert('Ce code n\'est pas complet. Recopie-le en entier.');return}store(SUPK,c||null);supLabel()});
 $('#calDiag').addEventListener('click',diagPhoto);$('#calRec').addEventListener('click',()=>REC.toggle());$('#recSend').addEventListener('click',()=>REC.press());
 $('#clipList').addEventListener('click',async e=>{const s=e.target.dataset.share,d=e.target.dataset.del;
   if(s!=null){const c=clipCache[+s];if(c)REC.share(new File([c.blob],c.name,{type:'application/zip'}))}
