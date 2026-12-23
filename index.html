@@ -331,6 +331,69 @@ html,body,*{touch-action:manipulation} /* pas de zoom au double tap quand on sai
 .st td{font:400 20px var(--D)}.st td:first-child{font:600 15px Inter,sans-serif}
 .panel .row button{flex:1;min-height:56px}
 </style>
+<style>
+/* ---------- peaufinage (v29) : supprimer ce bloc pour revenir à l'ancien style ---------- */
+:root{--out:cubic-bezier(.23,1,.32,1)}
+button,summary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{transition:transform .14s var(--out),background-color .18s ease,color .18s ease,box-shadow .18s ease,opacity .18s ease}
+button:active{transform:scale(.96)}
+button:disabled{transform:none}
+.tile:active,.lbr:active{transform:scale(.98)}
+.more summary{transition:transform .14s var(--out)}.more summary:active{transform:scale(.99)}
+header{-webkit-backdrop-filter:blur(10px)}
+/* accueil */
+.tile{min-height:172px;box-shadow:inset 0 1px 0 rgb(255 255 255/.14)}
+.tile.sel{box-shadow:0 0 0 4px rgb(200 241 53/.18),0 14px 34px rgb(0 0 0/.5)}
+.tile.x01.sel,.tile.world.sel{border-color:#fff}
+.box{border:1px solid rgb(255 255 255/.06);box-shadow:inset 0 1px 0 rgb(255 255 255/.04)}
+.seg button.sel{background:var(--lime);color:#0b0c0b;box-shadow:0 4px 16px rgb(200 241 53/.22)}
+.cta{box-shadow:inset 0 1px 0 rgb(255 255 255/.55),inset 0 -3px 0 rgb(0 0 0/.14),0 10px 30px rgb(200 241 53/.3)}
+.cta small{font:400 22px var(--D);text-transform:uppercase;margin-inline-start:8px;padding-inline-start:12px;border-inline-start:2px solid rgb(11 12 11/.25)}
+/* partie : tout tient à l'écran, la cible n'est plus cachée par la barre */
+.game{gap:8px}
+#vPlay .game>section{min-width:0}
+.pp{padding:12px 14px}
+.pp .who{gap:8px;font-size:15px}
+.pp .who .disc{width:34px;height:34px;flex:none;font-size:16px}
+.pp .who .lg{gap:6px}
+.pp .mid{margin:4px 0 0}
+.pp .big{font-size:clamp(60px,18vw,112px);font-variant-numeric:tabular-nums}
+.pp dl{font-size:13px;gap:0 8px}.pp dd{font-size:18px;line-height:1.1}
+.pp.on{box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
+.turnl{margin-top:8px;font-size:clamp(20px,5.8vw,32px)}
+.inbar{box-shadow:0 10px 30px rgb(0 0 0/.4),inset 0 -3px 0 rgb(0 0 0/.08)}
+.slot{height:48px}
+.slot:empty::before{transition:border-color .18s ease}
+.slot:first-child:empty::before,.slot:not(:empty)+.slot:empty::before{border:3px solid var(--lime2)}
+.slot.t3{background:var(--lime);color:#0b0c0b;border-radius:14px;border-color:transparent;margin-inline:2px;font-size:23px}
+.slot.t3.unsure{background:#ffe1b3}
+.slot.new{animation:slot .22s var(--out)}
+@keyframes slot{from{transform:scale(.8);opacity:0}}
+.inbar #end{min-height:52px}
+.hint{margin-top:8px;min-height:24px;font-size:21px}
+.bw{max-width:min(480px,max(264px,calc(100dvh - 462px)))}
+.hassup .bw{max-width:min(480px,max(264px,calc(100dvh - 506px)))}
+@media(min-width:900px){.bw,.hassup .bw{max-width:480px}}
+.keys button:active{transform:none;background:var(--lime);color:#0b0c0b;transition:none}
+.dock{border:1px solid rgb(255 255 255/.1)}
+.keys button{min-height:clamp(46px,calc((100dvh - 580px) / 5),62px)}
+.panel .row button{flex:1 1 auto;padding:0 12px}.panel .row .cta{flex:2 1 auto;font-size:18px}
+.st th,.st td{padding:8px 5px}
+.cr th,.cr td{padding:3px 4px}.cr tbody th{font-size:22px}.cr .pts td,.cr .pts th{font-size:26px}.cr svg{width:22px;height:22px}
+/* entrées d'écran et fin de partie */
+.home>:not([hidden]),#vPlay .game>section,#vCal .cal{animation:rise .32s var(--out) backwards}
+.home>:nth-child(2),#vPlay .game>section+section{animation-delay:.04s}
+.home>:nth-child(3){animation-delay:.08s}
+.home>:nth-child(n+4){animation-delay:.11s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.sheet{-webkit-backdrop-filter:blur(6px);animation:fade .2s ease}
+@keyframes fade{from{opacity:0}}
+.panel{animation:up .36s var(--out);border:1px solid rgb(255 255 255/.08)}
+.win span{display:inline-block;animation:rise .4s var(--out) .12s backwards}
+.fx b{animation-name:fxin2}
+.fx.bust b{animation-name:shake}
+@keyframes fxin2{0%{transform:scale(.75);opacity:0}22%{transform:scale(1.04);opacity:1}35%,75%{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:0}}
+</style>
 <div class="sheet" id="ov" hidden><div class="panel" id="ovc" role="dialog"></div></div>
 
 <script>
@@ -574,6 +637,10 @@ function onTakeout(){
 }
 
 /* ---------- rendu partie ---------- */
+let drawn=0,shown=[];
+function roll(el){const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  el.querySelectorAll('.pp .big').forEach((b,i)=>{const to=+b.textContent,from=shown[i];shown[i]=to;if(S.mode!='x01'||still||document.hidden||!(from>to))return;
+    const t0=performance.now();b.textContent=from;const f=t=>{const k=Math.max(0,Math.min(1,(t-t0)/380));b.textContent=Math.round(from+(to-from)*(1-(1-k)**3));if(k<1&&b.isConnected)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 const MK=['','<svg viewBox="0 0 24 24"><path d="M6 18L18 6"/></svg>','<svg viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 16.5l9-9M7.5 7.5l9 9"/></svg>'];
 function render(){
   if(!S)return;const p=cp();
@@ -592,6 +659,7 @@ function render(){
       const rows=S.mode=='shanghai'?[['Numéro',S.round+1],['Dernier tour',q.last??'–'],['Touchés',q.hits]]:S.mode=='killer'?[['Vies',q.out?'Éliminé':'♥'.repeat(q.lives)+'<span style="opacity:.3">'+'♥'.repeat(Math.max(0,S.klives-q.lives))+'</span>'],['Killer',q.killer?'Oui':S.kmode=='marks'?q.km+' / 3':'Non'],['Touches',q.khits]]:S.mode=='capital'?[['Épreuve',CAP[S.round].l],['Dernière',q.last??'–'],['Réussies',q.hits+' / '+q.caps.length]]:S.mode=='world'?[['Précision',q.darts?Math.round(q.hits/q.darts*100)+'%':'–'],['Fléchettes',q.darts]]:[['Moyenne',avg(q)],['Dernier tour',q.last??'–'],['Fléchettes',q.darts]];
       const din=S.mode=='killer'&&q.killer&&!q.out?'<span class="tag">Killer</span>':S.mode=='x01'&&!q.opened?`<span class="tag">${S.in=='double'?'Double':'Double/triple'} pour entrer</span>`:'';
       return `<div class="pp ${i==S.cur?'on':'off'}" style="background:${col};${dark?'color:#1a1208':''}${q.out?';opacity:.35;filter:grayscale(1)':''}"><div class="who"><span class="disc">${esc(ini(q.name))}</span><span>${esc(q.name)}</span><span class="lg">${i==S.cur?'<i></i>':''}${S.legsTo>1?`<b>${q.legs}</b>`:''}</span></div><div class="mid"><span class="big">${big}</span></div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${din}</div>`}).join('')+'</div>';
+    roll(el);
     const on=el.querySelector('.pp.on');if(on&&S.players.length>2)on.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   $('#turnl').style.color=PAL[S.cur%PAL.length];
@@ -599,7 +667,8 @@ function render(){
   const v=S.visit,bust=S.pending&&S.pending.kind=='bust',t=visitTotal();
   const unit=S.mode=='shanghai'?'points':S.mode=='cricket'?'marques':S.mode=='world'||S.mode=='killer'?'touchés':S.mode=='capital'?(()=>{const r=CAP[S.round];if(r.t=='cap')return 'capital';if(!v.length)return 'ce tour';const e=capEval(r,v);return r.t=='n'?(e.ok?'dans le '+r.n:'pas encore'):e.ok?'réussi':v.length==3?'raté':'en cours'})():'ce tour';
   $('#visit').className='visit'+(bust?' bust':'');
-  $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'inchangé':unit}</small></div>`;
+  const fresh=v.length>drawn?v.length-1:-1;drawn=v.length;
+  $('#visit').innerHTML=[0,1,2].map(i=>`<div class="slot${i==fresh?' new':''}${v[i]&&v[i].m==3?' t3':''}${v[i]&&v[i].cam?' cam':''}${v[i]&&v[i].unsure?' unsure':''}">${v[i]?esc(v[i].label):''}</div>`).join('')+`<div class="tot">${bust?'BUST':t}<small>${bust?'inchangé':unit}</small></div>`;
   let h='';
   if(S.pending&&S.pending.kind!='leg'&&camMode())h='Retire tes fléchettes';
   else if(!S.pending&&!S.done){
@@ -1022,7 +1091,7 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
 const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
   add(g,t){if(this.busy||this.sending)return;this.busy=true;g.cx.canvas.toBlob(b=>{this.busy=false;if(b)this.fr.push({b,t:Math.round(t),g});while(this.fr.length&&this.fr[0].t<t-15300)this.fr.shift()},'image/jpeg',.75)},
   note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-60000||this.log.length>500))this.log.shift()},
-  info(){return{when:new Date().toISOString(),app:'28',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
+  info(){return{when:new Date().toISOString(),app:'29',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
   async video(){const fr=this.fr.slice(),log=this.log.slice();if(!fr.length)throw new Error('vide');
     const gs=[...new Set(fr.map(f=>f.g))],m=g=>({crop:[g.x0,g.y0,g.w,g.h,g.k,g.vw,g.vh],size:[g.W,g.H],cal:{...g.cal,vw:g.vw,vh:g.vh}}),L=m(gs[gs.length-1]);
     const meta={v:2,...this.info(),...L,geos:gs.map(m),frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t,g:gs.indexOf(f.g)})),log};
@@ -1656,14 +1725,17 @@ function layoutCam(){ // en partie : fenêtre vidéo moins haute, recadrée sur 
   const reset=()=>{box.style.height='';if(Cam.on&&vid.videoWidth)box.style.aspectRatio=vid.videoWidth+'/'+vid.videoHeight;for(const e of els)Object.assign(e.style,{left:'',top:'',width:'',height:'',right:'',bottom:''})};
   const vw=vid.videoWidth,vh=vid.videoHeight,Bw=box.clientWidth;
   if((view!='play'&&view!='cal')||!Cam.on||!vw||!Bw||(view=='play'&&!CAL.H)){reset();return} // en calibrage aussi : fenêtre basse, recadrée sur la cible
-  const Hb=Math.round(Math.min(Bw*vh/vw,innerHeight*.4,Bw*.95));box.style.aspectRatio='auto';box.style.height=Hb+'px';
+  const room=view=='play'?$('.dock').getBoundingClientRect().top-box.getBoundingClientRect().top-scrollY-8:innerHeight*.4; // en partie : la vidéo s'arrête au-dessus de la barre
+  const Hb=Math.round(Math.min(Bw*vh/vw,innerHeight*.4,Bw*.95,Math.max(220,room)));box.style.aspectRatio='auto';box.style.height=Hb+'px';
   let x0=1,y0=1,x1=0,y1=0;if(CAL.H){for(let a=0;a<360;a+=15){const[u,v]=board2img(215*Math.sin(a*D),-215*Math.cos(a*D));x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v);y1=Math.max(y1,v)}}else{x0=0;x1=1;y0=.5-.5*Math.min(1,vw/vh);y1=1-y0} // pas encore calée : milieu de l'image
-  let rw=(x1-x0)*vw,rh=(y1-y0)*vh;const t=Bw/Hb;if(rw/rh<t)rw=rh*t;else rh=rw/t;
-  if(rw>vw){rw=vw;rh=rw/t}if(rh>vh){rh=vh;rw=rh*t}
-  const cx=(x0+x1)/2*vw,cy=(y0+y1)/2*vh,rx=Math.max(0,Math.min(vw-rw,cx-rw/2)),ry=Math.max(0,Math.min(vh-rh,cy-rh/2)),k=Bw/rw;
-  for(const e of els)Object.assign(e.style,{left:-rx*k+'px',top:-ry*k+'px',width:vw*k+'px',height:vh*k+'px',right:'auto',bottom:'auto'});
+  // même échelle en x et en y, cible toujours entière ; bandes noires si l'image est trop étroite
+  const k=Math.min(Bw/((x1-x0)*vw),Hb/((y1-y0)*vh));
+  const place=(c,size,room)=>size<=room?(room-size)/2:Math.min(0,Math.max(room-size,room/2-c));
+  const L=place((x0+x1)/2*vw*k,vw*k,Bw),T=place((y0+y1)/2*vh*k,vh*k,Hb);
+  for(const e of els)Object.assign(e.style,{left:L+'px',top:T+'px',width:vw*k+'px',height:vh*k+'px',right:'auto',bottom:'auto'});
   drawOv()}
 addEventListener('resize',()=>layoutCam());
+vid.addEventListener('resize',()=>layoutCam()); // l'iPhone peut changer le format de la vidéo en cours de route : sans ça, image écrasée
 function evPos(e){const r=$('#ovl').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
 $('#ovl').addEventListener('pointerdown',e=>{
   if(view=='cal'&&Cam.on&&calMode=='tapc'&&!calBusy){const[px,py]=evPos(e);tapPt=[px,py];drawOv();return}
@@ -1737,6 +1809,7 @@ function drawHome(){
   $('#settings').innerHTML=g.opts.map(o=>`<div class="opt"><label>${o.l}</label><div class="seg" data-k="${o.k}">${o.v.map(([v,l])=>`<button data-v="${v}" class="${C[o.k]==v?'sel':''}">${l}</button>`).join('')}</div></div>`).join('');
   $('#plist').innerHTML=C.names.map((n,i)=>`<div class="av"><span class="disc" style="background:${PAL[i%PAL.length]}">${esc(ini(n))}</span>${C.names.length>1?`<button class="rm" data-rm="${i}" aria-label="Retirer ${esc(n)}">✕</button>`:''}<input data-i="${i}" value="${esc(n)}" maxlength="16" aria-label="Nom du joueur ${i+1}"><span class="wb${lbPlayer(n)?'':' nw'}">${wbHtml(n)}</span></div>`).join('')+(C.names.length<8?'<button class="add" data-add="1"><i>+</i>Ajouter</button>':'');
   $('#pcount').textContent=C.names.length+' / 8';
+  $('#start').innerHTML='Commencer <small>'+(C.game=='x01'?C.start:g.name)+'</small>';
   $$('#inmode button').forEach(b=>b.classList.toggle('sel',b.dataset.v==C.input));
   $('#toCal').hidden=C.input!='cam';$('#homePill').hidden=C.input!='cam';
   $('#camInfo').textContent=inFrame()?'Ici, dans Claude, la caméra est bloquée : ouvre l\'appli depuis son lien https. Le comptage manuel marche partout.':C.input=='cam'?(CAL.pts.length==4?'Calibration enregistrée. Si tu as bougé le téléphone, recalibre.':'La calibration se lance au premier départ : cadre la cible, c\'est automatique.'):C.input=='voice'?'Annonce tes 3 fléchettes à voix haute : « 20, double 18, zéro » (0 = raté, « annule » efface la dernière). Le joueur suivant passe tout seul.':'Tu tapes tes fléchettes sur une cible ou un pavé.';
