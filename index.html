@@ -1221,8 +1221,8 @@ const REC={on:false,fr:[],busy:false,c:null,max:300,log:[],t0:0,ready:null, // e
 // pendant une partie, les 15 dernières secondes vues par l'œil sont toujours gardées en mémoire (rien n'est envoyé tout seul)
 const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
   add(g,t){if(this.busy||this.sending)return;this.busy=true;g.cx.canvas.toBlob(b=>{this.busy=false;if(b)this.fr.push({b,t:Math.round(t),g});while(this.fr.length&&this.fr[0].t<t-15300)this.fr.shift()},'image/jpeg',.75)},
-  note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-60000||this.log.length>500))this.log.shift()},
-  info(){return{when:new Date().toISOString(),app:'34',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
+  note(o){const t=Math.round(performance.now());this.log.push({...o,t});while(this.log.length&&(this.log[0].t<t-300000||this.log.length>500))this.log.shift()},
+  info(){return{when:new Date().toISOString(),app:'35',game:S?{mode:S.mode,joueur:cp().name,score:cp().score,visit:S.visit.map(d=>d.label),pending:S.pending&&S.pending.kind}:null,eye:{st:Cam.eyeSt,n:Cam.n,aff:Cam.aff,R:Cam.R,ms:Cam.ms},ln:CAL.ln,err:CAL.err,fix:CAL.fix,ua:navigator.userAgent}},
   async video(){const fr=this.fr.slice(),log=this.log.slice();if(!fr.length)throw new Error('vide');
     const gs=[...new Set(fr.map(f=>f.g))],m=g=>({crop:[g.x0,g.y0,g.w,g.h,g.k,g.vw,g.vh],size:[g.W,g.H],cal:{...g.cal,vw:g.vw,vh:g.vh}}),L=m(gs[gs.length-1]);
     const meta={v:2,...this.info(),...L,geos:gs.map(m),frames:fr.map((f,i)=>({f:String(i).padStart(4,'0')+'.jpg',t:f.t,g:gs.indexOf(f.g)})),log};
@@ -1245,14 +1245,16 @@ const CLIP={fr:[],log:[],busy:false,sending:false,ready:{},
     txt(G?`${G.joueur} · ${G.mode} · reste/score ${G.score}`:'Aucune partie en cours',52,38,'#fff');
     txt('VOLÉE NOTÉE PAR LA PARTIE',100,24,'#aaa');for(let k=0;k<3;k++)box(24+k*348,115,336,105,(G&&G.visit[k])||'–',68,'#fff');
     txt('DERNIÈRES FLÉCHETTES COMPTÉES PAR LA CAMÉRA',266,24,'#aaa');for(let k=0;k<4;k++){const l=last[k];box(24+k*261,281,249,95,l?`${k+1}) ${l.lbl}`:'–',48,'#ffd400')}},
-  async upload(f,cfg){const[url,k]=cfg.split('#'),data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ko;r.readAsDataURL(f)});
-    const r=await fetch(url,{method:'POST',body:JSON.stringify({k,act:'put',name:f.name,data})}); // corps texte : pas de pré-requête CORS, qu'Apps Script refuse
-    if(!(await r.json()).ok)throw new Error('refus')},
+  async upload(f,cfg,step){const[url,k]=cfg.split('#'),P=12e6,n=Math.ceil(f.size/P)||1; // une grosse vidéo part en plusieurs morceaux, recollés par recup.js
+    for(let p=0;p<n;p++){if(n>1&&step)step(p+1,n);
+      const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=ko;r.readAsDataURL(f.slice(p*P,(p+1)*P))}),name=n>1?f.name.replace(/\.zip$/,`-part${p+1}of${n}.zip`):f.name;
+      const r=await fetch(url,{method:'POST',body:JSON.stringify({k,act:'put',name,data})}); // corps texte : pas de pré-requête CORS, qu'Apps Script refuse
+      if(!(await r.json()).ok)throw new Error('refus')}},
   async send(kind,b){if(this.sending)return;const base=kind=='video'?'Vidéo 15 s':'Photo',say2=(t,c,ms)=>{b.textContent=t;b.className=c||'';clearTimeout(this['t'+kind]);if(ms)this['t'+kind]=setTimeout(()=>{b.textContent=base;b.className='';this.ready[kind]=null},ms)};
     this.sending=true;
     try{let f=this.ready[kind];if(!f){say2('Préparation…');f=await this[kind]()}
       const cfg=load(SUPK);
-      if(cfg){say2('Envoi…');this.ready[kind]=f;await this.upload(f,cfg);this.ready[kind]=null;say2('Envoyé','ok',2500)} // en cas d'échec, le fichier reste prêt pour réessayer
+      if(cfg){say2('Envoi…');this.ready[kind]=f;await this.upload(f,cfg,(p,n)=>say2(`Envoi ${p}/${n}…`));this.ready[kind]=null;say2('Envoyé','ok',2500)} // en cas d'échec, le fichier reste prêt pour réessayer
       else if(navigator.canShare&&navigator.canShare({files:[f]})){
         try{await navigator.share({files:[f],title:f.name});say2('Envoyé','ok',2500)}
         catch(e){if(e.name=='AbortError')say2(base,'',1);else{this.ready[kind]=f;say2('Prêt : touche pour envoyer','ok',30000)}}} // certains téléphones demandent un second appui
